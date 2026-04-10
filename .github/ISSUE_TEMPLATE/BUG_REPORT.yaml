@@ -1,0 +1,87 @@
+name: 🐞 Research Bug Report
+description: Report code errors, simulation crashes, or unexpected agent behavior.
+title: "[Bug]: <short description>"
+labels: [bug, research-issue]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### Thank you for helping improve the Edge-DASH research framework! 
+        Please provide as much detail as possible so we can reproduce the simulation state.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of the issue.
+      placeholder: "The BNN agent fails to load weights when using the 50-user configuration..."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: agent-type
+    attributes:
+      label: Agent Involved
+      description: Which agent were you testing?
+      options:
+        - BNN (Proposed)
+        - DNN (Baseline)
+        - Both
+        - Dataset/Simulation Environment only
+    validations:
+      required: true
+
+  - type: input
+    id: config-file
+    attributes:
+      label: Configuration Used
+      description: Which YAML file or user count were you running?
+      placeholder: "config/default_params.yaml with num_users=50"
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Provide the commands or code changes needed to trigger the bug.
+      placeholder: |
+        1. Set num_users to 50 in default_params.yaml
+        2. Run python main.py
+        3. Observe the crash at Episode 150...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Error Traceback
+      description: Please paste the log output from `outputs/logs/` or the terminal.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: What was the agent/simulation supposed to do?
+      placeholder: "The agent should finish 3000 episodes and save figures to outputs/figures/."
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Impact / Priority
+      options:
+        - Low (Plotting glitch)
+        - Medium (Training slow or weird results)
+        - High (Simulation crashes occasionally)
+        - Critical (Blocks all research progress)
+
+  - type: dropdown
+    id: assignee
+    attributes:
+      label: Assign to
+      description: Who should lead the fix?
+      options:
+        - Eng. Ahmad Abukhuit

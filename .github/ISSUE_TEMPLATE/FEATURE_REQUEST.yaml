@@ -1,0 +1,63 @@
+name: 💡 New Research Feature
+description: Propose a new research direction, agent baseline, or simulation capability.
+title: "[Feature]: "
+labels: [new-feature, research-expansion]
+assignees: [Eng-Ahmad-Abukhuit]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 🌟 Expanding the Framework
+        Use this template to suggest entirely new capabilities for the **Edge-DASH** project, such as new RL algorithms, support for different video codecs, or hardware-specific optimizations.
+
+  - type: textarea
+    id: feature_description
+    attributes:
+      label: 🚀 Proposed Feature
+      description: What new capability should be added?
+      placeholder: "e.g., Integrate a PPO (Proximal Policy Optimization) agent as a second baseline."
+    validations:
+      required: true
+
+  - type: textarea
+    id: research_motivation
+    attributes:
+      label: 🧠 Research Motivation
+      description: Why is this important for the study of Edge-DASH or BNNs?
+      placeholder: "This would allow us to compare the sample efficiency of BNN-DQN against BNN-PPO."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: 📂 Feature Category
+      options:
+        - New RL Agent (PPO, SAC, etc.)
+        - New Network Protocol (6G, Starlink, etc.)
+        - Hardware Emulation (FPGA/RISC-V latency modeling)
+        - Dataset Expansion (New network traces)
+        - Automation (Hyperparameter tuning/Optuna integration)
+    validations:
+      required: true
+
+  - type: textarea
+    id: implementation_ideas
+    attributes:
+      label: 🛠️ Implementation Sketch
+      description: Any early ideas on how to implement this within the `src/` directory?
+      placeholder: "Create `src/agents/ppo_agent.py` and update `main.py` to support a `--agent` flag."
+
+  - type: input
+    id: related_work
+    attributes:
+      label: 🔗 Related Papers or Issues
+      placeholder: "Link to a paper or GitHub repo that implements this feature."
+
+  - type: dropdown
+    id: assignee
+    attributes:
+      label: Assign to
+      options:
+        - Eng. Ahmad Abukhuit

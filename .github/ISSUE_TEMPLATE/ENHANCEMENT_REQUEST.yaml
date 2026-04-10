@@ -1,0 +1,80 @@
+name: 🔧 Research Enhancement
+description: Suggest an improvement to the BNN agent, simulation environment, or data pipeline.
+title: "[Enhancement]: "
+labels: [enhancement, optimization]
+assignees: [Eng-Ahmad-Abukhuit]
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### 🚀 Research Evolution
+        Use this template to propose optimizations for the **Edge-DASH** framework. 
+        Focus on how this change improves **QoE metrics**, **training stability**, or **computational efficiency**.
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 🎯 Research Scope
+      description: Which part of the framework does this enhancement target?
+      options:
+        - BNN Architecture (Layers, Binarization logic)
+        - Reward Function (Mathematical formulation)
+        - Simulation Environment (Network dynamics, SBS/MBS logic)
+        - Data Pipeline (Trace processing, Dataset generation)
+        - Visualization (Plotting, Metrics reporting)
+    validations:
+      required: true
+
+  - type: textarea
+    id: current_method
+    attributes:
+      label: 🔍 Current Implementation
+      description: How is this currently handled in the code?
+      placeholder: "e.g., The current reward function only considers bitrate and rebuffering..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed_change
+    attributes:
+      label: 💡 Proposed Optimization
+      description: Describe the mathematical or structural change you are suggesting.
+      placeholder: |
+        e.g., 
+        - Integrate 'Entropy Regularization' into the BNN training loop.
+        - Add 'Handover' logic to the simulation environment for mobile users.
+    validations:
+      required: true
+
+  - type: textarea
+    id: scientific_impact
+    attributes:
+      label: 📈 Expected Scientific Impact
+      description: How will this improve the results (e.g., higher reward, lower energy, more realistic simulation)?
+      placeholder: "This should reduce quality switching by an additional 5% in high-interference scenarios."
+    validations:
+      required: false
+
+  - type: textarea
+    id: references
+    attributes:
+      label: 📚 References or Logic
+      description: Cite any papers or mathematical logic that supports this enhancement.
+      placeholder: "Based on the approach used in 'Paper X' (2024)..."
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Low (Nice to have)
+        - Medium (Significant optimization)
+        - High (Critical for paper results)
+
+  - type: dropdown
+    id: assignee
+    attributes:
+      label: Assign to
+      options:
+        - Eng. Ahmad Abukhuit

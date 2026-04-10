@@ -54,10 +54,3 @@ body:
     attributes:
       label: 🔗 Related Papers or Issues
       placeholder: "Link to a paper or GitHub repo that implements this feature."
-
-  - type: dropdown
-    id: assignee
-    attributes:
-      label: Assign to
-      options:
-        - Eng. Ahmad Abukhuit

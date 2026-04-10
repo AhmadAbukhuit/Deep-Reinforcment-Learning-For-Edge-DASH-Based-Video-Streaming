@@ -71,10 +71,4 @@ body:
         - Low (Nice to have)
         - Medium (Significant optimization)
         - High (Critical for paper results)
-
-  - type: dropdown
-    id: assignee
-    attributes:
-      label: Assign to
-      options:
-        - Eng. Ahmad Abukhuit
+        - Critical (Blocks all research progress)

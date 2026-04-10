@@ -1,0 +1,25 @@
+# config/default_params.yaml
+
+# File Paths
+paths:
+  dataset: "data/dataset/edge_dash_dataset.json"
+  results_dir: "outputs/figures"
+  train_trace: "data/traces/current_experiment_trace.csv"
+  test_trace: "data/traces/test_trace_harsh.csv"
+
+# Simulation Parameters
+simulation:
+  steps_per_episode: 200
+  num_episodes: 3000
+  eval_episodes: 5
+  num_users: 10 
+
+# Hyperparameters
+hyperparameters:
+  dnn:
+    lr: 0.0001        # 1e-4
+    gamma: 0.99
+  bnn:
+    lr: 0.0005        # 5e-4
+    gamma: 0.99
+  bitrate_training_boost: 500000

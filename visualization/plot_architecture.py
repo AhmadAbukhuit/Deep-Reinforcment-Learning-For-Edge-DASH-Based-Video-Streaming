@@ -1,16 +1,20 @@
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 
+from src.logger import setup_logger
+logger = setup_logger("SystemDesign")
+
 def draw_system_architecture():
     """
     Draws the Edge-DASH System Architecture highlighting the BNN Agent.
     """
+    logger.info("Generating System Architecture Diagram...")
     fig, ax = plt.subplots(figsize=(12, 7))
     ax.set_xlim(0, 12)
     ax.set_ylim(0, 8)
     ax.axis('off') # Turn off axis for a diagram
 
-    # --- 1. THE NODES (Boxes) ---
+    # --- THE NODES (Boxes) ---
     
     # User (Client)
     ax.add_patch(patches.Rectangle((1, 2), 2, 2, linewidth=2, edgecolor='black', facecolor='#aec7e8'))
@@ -28,7 +32,7 @@ def draw_system_architecture():
     ax.add_patch(patches.Cloud((9.5, 3), 2, 1, linewidth=2, edgecolor='gray', facecolor='#f7f7f7', style='simple'))
     ax.text(10.5, 3.5, "Cloud / Internet\n(Backhaul)", ha='center', va='center', fontsize=10)
 
-    # --- 2. THE FLOW (Arrows) ---
+    # --- THE FLOW (Arrows) ---
 
     # State Flow: User -> Agent
     ax.annotate("", xy=(5.5, 3.5), xytext=(3, 3.5), arrowprops=dict(arrowstyle="->", lw=2, color='blue'))
@@ -48,7 +52,7 @@ def draw_system_architecture():
     plt.title("Fig 1. Proposed Edge-DASH Architecture with BNN Agent", fontsize=16)
     plt.tight_layout()
     plt.savefig('system_architecture.png', dpi=300)
-    print("Saved 'system_architecture.png'")
+    logger.info("Saved 'system_architecture.png'")
 
 if __name__ == "__main__":
     draw_system_architecture()

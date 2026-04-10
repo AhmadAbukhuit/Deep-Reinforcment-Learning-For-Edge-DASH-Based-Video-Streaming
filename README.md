@@ -20,26 +20,37 @@ The simulation models a 4-Tier Heterogeneous Network (HetNet) environment:
 3.  **Tier 3 (MEC Server):** The **BNN Agent** resides here, managing transcoding and caching decisions.
 4.  **Tier 4 (Cloud):** Fallback repository for non-cached content.
 
+## 📂 Project Structure
+```bash
+.
+├── config/             # Experiment configurations (YAML)
+├── data/               # Network traces and generated synthetic datasets
+├── src/                # Core logic (Agents, Models, Simulation Environment)
+├── scripts/            # Executable scripts for data generation
+├── visualization/      # Specialized plotting modules
+├── outputs/            # Generated results (Logs and Figures)
+│   ├── figures/        # Organized by user count and scalability
+│   └── logs/           # Runtime execution logs
+└── main.py             # Main entry point for training and evaluation
+```
+
 ## 🚀 Getting Started
 
-### Prerequisites
-The simulation is built using Python 3. Ensure you have the dependencies installed:
+### 1. Installation
+The simulation is built using Python 3. Install the required dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-### File Structure
+### 2. Generate Dataset
+Before running the simulation, generate the synthetic video and user topology dataset:
+```bash
+python scripts/generate_dataset.py
+```
 
-* **`main.py`**: The entry point for the simulation. Handles the training loop, evaluation, and plotting of results.
-* **`agent.py`**: Contains the implementations of the **PaperDNNAgent** (Baseline) and **BNNAgent** (Proposed).
-* **`simulation_env.py`**: Defines the `NetworkEnvironment` and `MultiUserVideoEnvironment`.
-* **`edge_dash_dataset.json`**: Configuration file containing network topology, user distributions, and video metadata.
-* **`results_figures/`**: Directory where generated plots (Convergence, Bitrate, Rebuffering) are saved.
-
-### Running the Simulation
-
-To run the full experimental sweep (training and evaluating agents from 5 to 50 users), simply execute:
+### 3. Running the Simulation
+Execute the full experimental sweep (training and evaluating agents from 5 to 50 users):
 
 ```bash
 python main.py
@@ -49,7 +60,7 @@ This script will:
 1.  Load the dataset and topology.
 2.  Train both the Baseline DNN and Proposed BNN agents.
 3.  Evaluate them under varying network loads.
-4.  Generate performance graphs in the `results_figures/` directory.
+4.  Generate performance graphs in the `outputs/` directory.
 
 ## 📊 Performance Highlights
 
@@ -65,4 +76,8 @@ The following results demonstrate the trade-off between raw bitrate and system s
 
 ## 👥 Authors
 
-* **Eng. Ahmad Abukhuit** - *Network Engineering and Security, Jordan University of Science and Technology* - [azabukhuit24@cit.just.edu.jo](mailto:azabukhuit24@cit.just.edu.jo)
+* **Eng. Ahmad Abukhuit** - *Network Engineering and Security Department, Jordan University of Science and Technology* - [azabukhuit24@cit.just.edu.jo](mailto:azabukhuit24@cit.just.edu.jo)
+  
+## 📜 License
+
+* **This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.**

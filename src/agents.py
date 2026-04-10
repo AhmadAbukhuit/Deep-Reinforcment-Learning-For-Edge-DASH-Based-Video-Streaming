@@ -1,14 +1,13 @@
-import random
-import numpy as np
 import torch
 import torch.optim as optim
-import torch.nn.functional as F
-from model import PaperBaselineActorCritic, BNNActorCritic
+
+from src.models import PaperBaselineActorCritic, BNNActorCritic
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Agent using device: {device}")
 
 class BaseAgent:
+    """ Abstract Base Class for Agents. Defines the interface and common properties."""
     def __init__(self, state_dim, action_dim_per_user, num_users):
         self.state_dim = state_dim
         self.action_dim_per_user = action_dim_per_user
@@ -71,13 +70,13 @@ class PaperDNNAgent(BaseAgent):
 
 class BNNAgent(BaseAgent):
     """
-    Your Proposed Efficient BNN Agent.
+    The Proposed Efficient BNN Agent.
     """
     def __init__(self, state_dim, action_dim_per_user, num_users, learning_rate=1e-3, gamma=0.99):
         super().__init__(state_dim, action_dim_per_user, num_users)
         self.gamma = gamma
         
-        # Use your compact 128x128 BNN Architecture
+        # Use the compact 128x128 BNN Architecture
         self.model = BNNActorCritic(state_dim, action_dim_per_user, num_users).to(device)
         
         self.optimizer = optim.Adam(self.model.parameters(), lr=learning_rate)

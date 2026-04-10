@@ -37,12 +37,12 @@ class BinarizedLinear(nn.Linear):
         super(BinarizedLinear, self).__init__(in_features, out_features, bias)
 
     def forward(self, input):
-        # 1. Binarize the input activations using STE
+        # Binarize the input activations using STE
         # (We often skip binarizing the very first input layer of the network, 
         # but intermediate layers must have binarized inputs)
         bin_input = binarize_activation(input)
 
-        # 2. Binarize the weights using STE trick in-place during forward pass
+        # Binarize the weights using STE trick in-place during forward pass
         # Save real weights
         real_weights = self.weight
 
@@ -56,7 +56,7 @@ class BinarizedLinear(nn.Linear):
         # So gradient passes straight through to 'real_weights'.
         weights_for_op = (bin_weights - real_weights).detach() + real_weights
 
-        # 3. Perform linear operation using binarized inputs and weights
+        # Perform linear operation using binarized inputs and weights
         output = F.linear(bin_input, weights_for_op, self.bias)
         
         return output

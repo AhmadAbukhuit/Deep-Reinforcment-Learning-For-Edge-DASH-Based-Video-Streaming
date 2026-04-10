@@ -2,9 +2,13 @@ import numpy as np
 import json
 import random
 import math
+from pathlib import Path
+
+from scr.logger import setup_logger
+logger = setup_logger("DatasetGenerator")
 
 # ==========================================
-# 1. SIMULATION CONFIGURATION (From Paper)
+# SIMULATION CONFIGURATION (From Proposed Paper)
 # ==========================================
 CONFIG = {
     "num_videos": 10,
@@ -29,7 +33,7 @@ CONFIG = {
 }
 
 # ==========================================
-# 2. HELPER FUNCTIONS
+# HELPER FUNCTIONS
 # ==========================================
 
 def generate_zipf_popularity(num_items, s=1.2):
@@ -137,10 +141,10 @@ def generate_users(topology, videos):
     return users
 
 # ==========================================
-# 3. MAIN EXECUTION
+# MAIN EXECUTION
 # ==========================================
 if __name__ == "__main__":
-    print("Generating Synthetic Dataset based on Naseh et al. (2025)...")
+    logger.info("Generating Synthetic Dataset based on Naseh et al. (2025)...")
     
     # Generate Components
     popularity_distribution = generate_zipf_popularity(CONFIG["num_videos"], CONFIG["zipf_parameter"])
@@ -160,10 +164,14 @@ if __name__ == "__main__":
         "users": user_data
     }
     
+    # Define Path and Create Folders
+    # Path relative to the project root
+    output_path = Path("data/dataset/edge_dash_dataset.json")    
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    
     # Save to file
-    filename = "edge_dash_dataset.json"
-    with open(filename, "w") as f:
+    with open(output_path, "w") as f:
         json.dump(dataset, f, indent=4)
         
-    print(f"Success! Dataset saved to '{filename}'.")
-    print(f"Generated {len(video_data)} videos and {len(user_data)} users.")
+    logger.info(f"Success! Dataset saved to '{output_path}'.")
+    logger.info(f"Generated {len(video_data)} videos and {len(user_data)} users.")

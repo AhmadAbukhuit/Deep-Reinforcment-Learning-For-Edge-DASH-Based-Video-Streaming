@@ -1,7 +1,6 @@
 import numpy as np
 import csv
-import random
-from collections import deque # For history buffers
+from collections import deque
 
 class NetworkEnvironment:
     """
@@ -64,7 +63,6 @@ class SingleUserPlayer:
     def __init__(self, user_id):
         self.user_id = user_id
         # Initialize buffer to MIN_BUFFER_SEC or a slightly higher safe value
-        # Keeping this at MIN_BUFFER_SEC = 2.0 as per your last code.
         self.buffer_sec = self.MIN_BUFFER_SEC 
         self.total_rebuffering_sec = 0.0
         self.last_bitrate_choice = 0 # stores the level 0-5

@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from bnn_utils import BinarizedLinear, binarize_activation
+from src.utils import BinarizedLinear, binarize_activation
 
 class PaperBaselineActorCritic(nn.Module):
     """
@@ -56,7 +56,7 @@ class PaperBaselineActorCritic(nn.Module):
 
 class BNNActorCritic(nn.Module):
     """
-    Your Proposed BNN Model.
+    The Proposed BNN Model.
     Architecture: Compact (128 -> 128) with Binary Weights.
     """
     def __init__(self, state_dim, action_dim_per_user, num_users, base_hidden_size=128):

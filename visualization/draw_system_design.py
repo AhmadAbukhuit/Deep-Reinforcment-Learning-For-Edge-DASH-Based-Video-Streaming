@@ -1,13 +1,16 @@
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
-import numpy as np
+
+from src.logger import setup_logger
+
+logger = setup_logger("SystemDesign")
 
 def draw_proposed_system_design():
     """
     Generates a publication-ready System Architecture diagram for 
     the Robust and Lightweight Edge-DASH framework (BNN-DDPG).
     """
-    print("Generating Proposed System Architecture Diagram...")
+    logger.info("Generating Proposed System Architecture Diagram...")
     
     # 1. Setup Canvas
     fig, ax = plt.subplots(figsize=(18, 9))
@@ -127,7 +130,7 @@ def draw_proposed_system_design():
 
     plt.tight_layout()
     plt.savefig('proposed_system_design.png', dpi=300)
-    print("Saved 'proposed_system_design.png'")
+    logger.info("Saved 'proposed_system_design.png'")
 
 if __name__ == "__main__":
     draw_proposed_system_design()

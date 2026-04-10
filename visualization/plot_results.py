@@ -1,6 +1,9 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
+from src.logger import setup_logger
+logger = setup_logger("PlotResults")
+
 # --- DATA ENTRY (Derived from your Logs) ---
 
 # Scenario 1: Low Load (5 Users)
@@ -18,7 +21,9 @@ reward_50u = [-5.46e7, -5.23e7, -6.10e7]
 rebuf_50u = [546000, 523000, 610000]       # Seconds
 bitrate_err_50u = [1.71, 1.66, 1.95]       # Mbps
 
-# --- PLOTTING FUNCTIONS ---
+# ====================================
+# PLOTTING FUNCTIONS
+# ====================================
 
 def plot_5_users_comparison():
     """
@@ -64,7 +69,7 @@ def plot_5_users_comparison():
 
     plt.tight_layout()
     plt.savefig('comparison_5_users.png', dpi=300)
-    print("Saved 'comparison_5_users.png'")
+    logger.info("Saved 'comparison_5_users.png'")
 
 
 def plot_50_users_comparison():
@@ -111,7 +116,7 @@ def plot_50_users_comparison():
 
     plt.tight_layout()
     plt.savefig('comparison_50_users.png', dpi=300)
-    print("Saved 'comparison_50_users.png'")
+    logger.info("Saved 'comparison_50_users.png'")
 
 
 def plot_bitrate_accuracy():
@@ -151,14 +156,14 @@ def plot_bitrate_accuracy():
 
     plt.tight_layout()
     plt.savefig('comparison_bitrate_error.png', dpi=300)
-    print("Saved 'comparison_bitrate_error.png'")
+    logger.info("Saved 'comparison_bitrate_error.png'")
 
 if __name__ == "__main__":
     # Set style
     plt.style.use('default') 
     
-    print("Generating plots...")
+    logger.info("Generating plots...")
     plot_5_users_comparison()
     plot_50_users_comparison()
     plot_bitrate_accuracy()
-    print("All plots generated successfully.")
+    logger.info("All plots generated successfully.")

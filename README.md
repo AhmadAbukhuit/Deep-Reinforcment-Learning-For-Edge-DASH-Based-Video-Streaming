@@ -77,6 +77,13 @@ The following results demonstrate the trade-off between raw bitrate and system s
 ## 👥 Authors
 
 * **Eng. Ahmad Abukhuit** - *Network Engineering and Security Department, Jordan University of Science and Technology* - [azabukhuit24@cit.just.edu.jo](mailto:azabukhuit24@cit.just.edu.jo)
+
+## 🤝 Contributing
+
+Contributions, corrections, and additions are welcome! If you have a command or tool explanation that saves time, please open a pull request.
+
+Check out our [Contributing Guidelines](./CONTRIBUTING.md) to get started.
+
   
 ## 📜 License
 

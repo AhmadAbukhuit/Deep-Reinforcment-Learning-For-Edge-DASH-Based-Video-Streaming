@@ -1,7 +1,7 @@
 import torch
 import torch.optim as optim
 
-from src.models import PaperBaselineActorCritic, BNNActorCritic
+from src.models import DNNActorCritic, BNNActorCritic
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Agent using device: {device}")
@@ -16,16 +16,16 @@ class BaseAgent:
     def get_action(self, state): raise NotImplementedError
     def learn(self, next_state, done): raise NotImplementedError
 
-class PaperDNNAgent(BaseAgent):
+class DNNAgent(BaseAgent):
     """
-    Baseline Agent matching the WCNC 2025 Paper architecture.
+    Baseline Agent matching the DNN (WCNC 2025 Paper) architecture.
     """
     def __init__(self, state_dim, action_dim_per_user, num_users, learning_rate=1e-4, gamma=0.99):
         super().__init__(state_dim, action_dim_per_user, num_users)
         self.gamma = gamma
         
-        # Use the Paper's 400x300 Architecture
-        self.model = PaperBaselineActorCritic(state_dim, action_dim_per_user, num_users).to(device)
+        # Use the DNN's 400x300 Architecture
+        self.model = DNNActorCritic(state_dim, action_dim_per_user, num_users).to(device)
         
         self.optimizer = optim.Adam(self.model.parameters(), lr=learning_rate)
         self.log_probs = []; self.rewards = []; self.values = []    

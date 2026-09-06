@@ -16,7 +16,7 @@ def plot_rms_error(agents, num_users, save_dir):
             else:
                 plt.plot(data, label=name, linewidth=2)
 
-    plt.title(f'Root Mean Square (RMS) of Bitrate Error ({num_users} Users)', fontsize=14)
+    # plt.title(f'Root Mean Square (RMS) of Bitrate Error ({num_users} Users)', fontsize=14)
     plt.xlabel('Episode')
     plt.ylabel('RMS Error (Kbps)')
     plt.legend()

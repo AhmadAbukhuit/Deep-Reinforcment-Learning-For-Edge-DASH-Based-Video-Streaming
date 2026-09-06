@@ -10,7 +10,7 @@ from pathlib import Path
 from src.logger import logger
 
 from src.simulation_env import NetworkEnvironment, MultiUserVideoEnvironment
-from src.agents import PaperDNNAgent, BNNAgent
+from src.agents import DNNAgent, BNNAgent
 
 from visualization.plot_rms_error import plot_rms_error
 from visualization.plot_streaming_source import plot_streaming_source
@@ -121,8 +121,8 @@ def run_training_simulation(agent_type, num_users):
     state_dim = player_env.state_dim
     action_dim = player_env.action_dim_per_user
     
-    if agent_type == 'PaperDNN':
-        agent = PaperDNNAgent(state_dim, action_dim, num_users, learning_rate=DNN_LR, gamma=DNN_GAMMA)
+    if agent_type == 'DNN':
+        agent = DNNAgent(state_dim, action_dim, num_users, learning_rate=DNN_LR, gamma=DNN_GAMMA)
     elif agent_type == 'BNN':
         agent = BNNAgent(state_dim, action_dim, num_users, learning_rate=BNN_LR, gamma=BNN_GAMMA)
     
@@ -254,12 +254,12 @@ def run_full_experiment():
         generate_traces_for_users(n_users)
         
         logger.info(f"Training Baseline DNN ({n_users} users)...")
-        dnn_agent = run_training_simulation('PaperDNN', n_users)
+        dnn_agent = run_training_simulation('DNN', n_users)
         
         logger.info(f"Training Proposed BNN ({n_users} users)...")
         bnn_agent = run_training_simulation('BNN', n_users)
         
-        agents = {'Paper DNN (Baseline)': dnn_agent, 'Proposed BNN': bnn_agent}
+        agents = {'DNN': dnn_agent, 'Proposed BNN': bnn_agent}
         
         # --- GENERATE ALL VISUALIZATION FIGURES ---
         plot_training_convergence(agents, n_users, current_save_dir)

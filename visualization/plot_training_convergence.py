@@ -16,7 +16,7 @@ def plot_training_convergence(agents, num_users, save_dir):
             else:
                 plt.plot(data, label=name, linewidth=2)
 
-    plt.title(f'Training Convergence ({num_users} Users)', fontsize=14)
+    # plt.title(f'Training Convergence ({num_users} Users)', fontsize=14)
     plt.xlabel('Episode')
     plt.ylabel('Total Reward')
     plt.legend()

@@ -135,7 +135,7 @@ def plot_bitrate_accuracy():
     rects2 = ax.bar(x + width/2, bnn_err, width, label='BNN Agent (Proposed)', color='#ff7f0e')
 
     ax.set_ylabel('Bitrate Prediction Error (Mbps) (Lower is Better)')
-    ax.set_title('Bandwidth Prediction Accuracy: DNN vs BNN', fontsize=14)
+    # ax.set_title('Bandwidth Prediction Accuracy: DNN vs BNN', fontsize=14)
     ax.set_xticks(x)
     ax.set_xticklabels(labels, fontsize=12)
     ax.legend()

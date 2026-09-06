@@ -26,7 +26,7 @@ def plot_streaming_source(agents, num_users, save_dir):
             
     plt.xticks(x, sources)
     plt.ylabel('Percentage of Chunks Served (%)')
-    plt.title(f'Streaming Source Distribution ({num_users} Users)')
+    # plt.title(f'Streaming Source Distribution ({num_users} Users)')
     plt.legend()
     plt.grid(axis='y', alpha=0.3)
     plt.savefig(os.path.join(save_dir, 'fig_streaming_source.png'))

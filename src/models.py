@@ -3,15 +3,15 @@ import torch.nn as nn
 import torch.nn.functional as F
 from src.utils import BinarizedLinear, binarize_activation
 
-class PaperBaselineActorCritic(nn.Module):
+class DNNActorCritic(nn.Module):
     """
-    Baseline Model based on the WCNC 2025 Paper.
+    Baseline Model based on the DNN (WCNC 2025 Paper).
     Architecture:
     - Actor: FC(State -> 400) -> ReLU -> FC(400 -> 300) -> ReLU -> FC(300 -> Action)
     - Critic: FC(State -> 400) -> ReLU -> FC(400 -> 300) -> ReLU -> FC(300 -> 1)
     """
     def __init__(self, state_dim, action_dim_per_user, num_users):
-        super(PaperBaselineActorCritic, self).__init__()
+        super(DNNActorCritic, self).__init__()
         self.num_users = num_users
         self.action_dim_per_user = action_dim_per_user
         

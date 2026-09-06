@@ -21,7 +21,7 @@ def plot_scenario_results(results, num_users, save_dir, resolution_labels):
 
     plt.xticks(x, x_labels)
     plt.ylabel('Frequency (%)')
-    plt.title(f'Quality Distribution ({num_users} Users)')
+    # plt.title(f'Quality Distribution ({num_users} Users)')
     plt.legend()
     plt.grid(axis='y', alpha=0.3)
     plt.savefig(os.path.join(save_dir, f'bitrate_dist_users_{num_users}.png'))

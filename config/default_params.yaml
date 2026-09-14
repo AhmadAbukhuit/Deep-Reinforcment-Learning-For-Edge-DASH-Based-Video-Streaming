@@ -4,22 +4,29 @@
 paths:
   dataset: "data/dataset/edge_dash_dataset.json"
   results_dir: "outputs/figures"
+  paper_figures_dir: "docs/figures"
   train_trace: "data/traces/current_experiment_trace.csv"
   test_trace: "data/traces/test_trace_harsh.csv"
 
 # Simulation Parameters
 simulation:
-  steps_per_episode: 200
-  num_episodes: 3000
+  steps_per_episode: 100
+  num_episodes: 120
   eval_episodes: 5
   num_users: 10 
 
 # Hyperparameters
 hyperparameters:
   dnn:
-    lr: 0.0001        # 1e-4
+    lr: 0.0001
     gamma: 0.99
+    entropy_coef: 0.01
+  fp32_matched:
+    lr: 0.0005
+    gamma: 0.99
+    entropy_coef: 0.01
   bnn:
-    lr: 0.0005        # 5e-4
+    lr: 0.0005
     gamma: 0.99
-  bitrate_training_boost: 500000
+    entropy_coef: 0.01
+  bitrate_training_boost: 0.0

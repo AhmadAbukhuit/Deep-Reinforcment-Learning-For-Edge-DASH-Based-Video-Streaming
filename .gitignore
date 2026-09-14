@@ -1,4 +1,19 @@
 .venv/
 .env
 
-__pycache__
+__pycache__/
+*.py[cod]
+
+# Logs
+outputs/logs/
+*.log
+
+# LaTeX build files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+*.out
+*.toc

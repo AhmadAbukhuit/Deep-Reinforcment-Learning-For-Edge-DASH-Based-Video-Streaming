@@ -1,0 +1,177 @@
+{
+  "5": {
+    "DNN": {
+      "rebuf": 92.28539981022988,
+      "switches": 0.04,
+      "avg_bitrate_kbps": 6422.88,
+      "net_qoe": 1.9879169507766214,
+      "quality_utility": 2.8475313891446006,
+      "rebuf_penalty": 0.7936544383679771,
+      "switch_penalty": 0.06596,
+      "avg_overestimation_kbps": 543.6176666448862,
+      "avg_underestimation_kbps": 29.689055789483575
+    },
+    "FP32-Matched": {
+      "rebuf": 206.43718506066867,
+      "switches": 0.0,
+      "avg_bitrate_kbps": 8100.0,
+      "net_qoe": 1.0350715976228475,
+      "quality_utility": 2.8475313891446006,
+      "rebuf_penalty": 1.7753597915217487,
+      "switch_penalty": 0.0371,
+      "avg_overestimation_kbps": 1162.4686108554015,
+      "avg_underestimation_kbps": 0.0
+    },
+    "Proposed BNN": {
+      "rebuf": 255.71597916348315,
+      "switches": 0.0116,
+      "avg_bitrate_kbps": 8962.2,
+      "net_qoe": 0.5944539683386425,
+      "quality_utility": 2.8475313891446006,
+      "rebuf_penalty": 2.199157420805956,
+      "switch_penalty": 0.053919999999999975,
+      "avg_overestimation_kbps": 1440.288610855401,
+      "avg_underestimation_kbps": 0.0
+    }
+  },
+  "10": {
+    "DNN": {
+      "rebuf": 551.6296076646396,
+      "switches": 0.038,
+      "avg_bitrate_kbps": 3532.3,
+      "net_qoe": -1.0882290623969386,
+      "quality_utility": 1.3311582505610122,
+      "rebuf_penalty": 2.3720073129579533,
+      "switch_penalty": 0.047380000000000005,
+      "avg_overestimation_kbps": 721.4653255221746,
+      "avg_underestimation_kbps": 0.0635760831866525
+    },
+    "FP32-Matched": {
+      "rebuf": 1569.4577531156613,
+      "switches": 0.01,
+      "avg_bitrate_kbps": 6840.75,
+      "net_qoe": -5.455610087836326,
+      "quality_utility": 1.331158250561012,
+      "rebuf_penalty": 6.748668338397337,
+      "switch_penalty": 0.0381,
+      "avg_overestimation_kbps": 2060.1417494389875,
+      "avg_underestimation_kbps": 0.0
+    },
+    "Proposed BNN": {
+      "rebuf": 1002.6181605702586,
+      "switches": 0.4518,
+      "avg_bitrate_kbps": 4707.39,
+      "net_qoe": -3.365949839891098,
+      "quality_utility": 1.3311582505610122,
+      "rebuf_penalty": 4.311258090452113,
+      "switch_penalty": 0.38584999999999875,
+      "avg_overestimation_kbps": 1315.2517494389879,
+      "avg_underestimation_kbps": 0.0
+    }
+  },
+  "15": {
+    "DNN": {
+      "rebuf": 1257.9421424927937,
+      "switches": 0.7536,
+      "avg_bitrate_kbps": 2405.4333333333334,
+      "net_qoe": -3.278106910940713,
+      "quality_utility": 0.8865938975386256,
+      "rebuf_penalty": 3.606100808479339,
+      "switch_penalty": 0.5585999999999997,
+      "avg_overestimation_kbps": 733.3927691280409,
+      "avg_underestimation_kbps": 0.0
+    },
+    "FP32-Matched": {
+      "rebuf": 2133.851503580076,
+      "switches": 0.011733333333333333,
+      "avg_bitrate_kbps": 3516.8933333333334,
+      "net_qoe": -5.25212041272426,
+      "quality_utility": 0.8865938975386256,
+      "rebuf_penalty": 6.117040976929546,
+      "switch_penalty": 0.02167333333333334,
+      "avg_overestimation_kbps": 1242.6527691280394,
+      "avg_underestimation_kbps": 0.0
+    },
+    "Proposed BNN": {
+      "rebuf": 2241.185450897572,
+      "switches": 0.5817333333333333,
+      "avg_bitrate_kbps": 3811.653333333333,
+      "net_qoe": -6.035864395034419,
+      "quality_utility": 0.8865938975386256,
+      "rebuf_penalty": 6.424731625906382,
+      "switch_penalty": 0.4977266666666667,
+      "avg_overestimation_kbps": 1306.0394357947087,
+      "avg_underestimation_kbps": 0.0
+    }
+  },
+  "25": {
+    "DNN": {
+      "rebuf": 6846.862191679,
+      "switches": 0.03184,
+      "avg_bitrate_kbps": 3545.82,
+      "net_qoe": -11.243507751462486,
+      "quality_utility": 0.5756232182253844,
+      "rebuf_penalty": 11.776602969687875,
+      "switch_penalty": 0.042527999999999934,
+      "avg_overestimation_kbps": 1561.600781774616,
+      "avg_underestimation_kbps": 0.0
+    },
+    "FP32-Matched": {
+      "rebuf": 4433.996088845008,
+      "switches": 0.0012,
+      "avg_bitrate_kbps": 2512.352,
+      "net_qoe": -7.064110054588023,
+      "quality_utility": 0.5756232182253844,
+      "rebuf_penalty": 7.62647327281341,
+      "switch_penalty": 0.013259999999999996,
+      "avg_overestimation_kbps": 1011.480781774615,
+      "avg_underestimation_kbps": 0.0
+    },
+    "Proposed BNN": {
+      "rebuf": 7792.19152616435,
+      "switches": 0.17136,
+      "avg_bitrate_kbps": 4077.864,
+      "net_qoe": -12.978434206777305,
+      "quality_utility": 0.5756232182253843,
+      "rebuf_penalty": 13.402569425002698,
+      "switch_penalty": 0.15148800000000037,
+      "avg_overestimation_kbps": 1777.5047817746151,
+      "avg_underestimation_kbps": 0.0
+    }
+  },
+  "50": {
+    "DNN": {
+      "rebuf": 30417.42176987552,
+      "switches": 0.05808,
+      "avg_bitrate_kbps": 3380.764,
+      "net_qoe": -25.932401862306634,
+      "quality_utility": 0.28749085978631733,
+      "rebuf_penalty": 26.158982722092933,
+      "switch_penalty": 0.060910000000000034,
+      "avg_overestimation_kbps": 1732.1571402136842,
+      "avg_underestimation_kbps": 0.0
+    },
+    "FP32-Matched": {
+      "rebuf": 25156.738510780215,
+      "switches": 0.006,
+      "avg_bitrate_kbps": 2771.5,
+      "net_qoe": -21.36732425948467,
+      "quality_utility": 0.2874908597863174,
+      "rebuf_penalty": 21.634795119270976,
+      "switch_penalty": 0.020019999999999996,
+      "avg_overestimation_kbps": 1432.6191402136837,
+      "avg_underestimation_kbps": 0.0
+    },
+    "Proposed BNN": {
+      "rebuf": 22484.317481634156,
+      "switches": 0.0226,
+      "avg_bitrate_kbps": 2466.274,
+      "net_qoe": -19.078782174419057,
+      "quality_utility": 0.28749085978631733,
+      "rebuf_penalty": 19.336513034205364,
+      "switch_penalty": 0.029759999999999988,
+      "avg_overestimation_kbps": 1280.4811402136845,
+      "avg_underestimation_kbps": 0.0
+    }
+  }
+}

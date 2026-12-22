@@ -4,6 +4,7 @@ import torch.nn.functional as F
 import torch.optim as optim
 
 from src.models import DNNActorCritic, FP32MatchedActorCritic, BNNActorCritic
+from src.utils import BinarizedLinear
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 print(f"Agent using device: {device}")
@@ -21,6 +22,9 @@ class BaseActorCriticAgent:
         self.entropy_coef = entropy_coef
         
         self.model = model.to(device)
+        self.actor_params = [p for name, p in self.model.named_parameters() if 'actor' in name]
+        self.critic_params = [p for name, p in self.model.named_parameters() if 'critic' in name]
+        assert len(self.actor_params) > 0 and len(self.critic_params) > 0, "Failed to partition actor/critic parameters"
         self.optimizer = optim.Adam(self.model.parameters(), lr=learning_rate)
         
         self.log_probs = []
@@ -101,8 +105,15 @@ class BaseActorCriticAgent:
 
         self.optimizer.zero_grad()
         total_loss.backward()
-        torch.nn.utils.clip_grad_norm_(self.model.parameters(), max_norm=0.5)
+        torch.nn.utils.clip_grad_norm_(self.actor_params, max_norm=0.5)
+        torch.nn.utils.clip_grad_norm_(self.critic_params, max_norm=0.5)
         self.optimizer.step()
+
+        # Standard BNN latent weight clamping (Courbariaux et al., 2016)
+        with torch.no_grad():
+            for module in self.model.modules():
+                if isinstance(module, BinarizedLinear):
+                    module.weight.clamp_(-1.0, 1.0)
 
         self.log_probs.clear()
         self.values.clear()
@@ -120,14 +131,14 @@ class DNNAgent(BaseActorCriticAgent):
 
 
 class FP32MatchedAgent(BaseActorCriticAgent):
-    """ Iso-Architecture Baseline Agent (256x256 FP32). """
+    """ Iso-Architecture Baseline Agent (Shared Per-User 16->128->64 FP32). """
     def __init__(self, state_dim, action_dim_per_user, num_users, learning_rate=5e-4, gamma=0.99, entropy_coef=0.01):
-        model = FP32MatchedActorCritic(state_dim, action_dim_per_user, num_users, hidden_size=256)
+        model = FP32MatchedActorCritic(state_dim, action_dim_per_user, num_users)
         super().__init__(model, state_dim, action_dim_per_user, num_users, learning_rate, gamma, entropy_coef)
 
 
 class BNNAgent(BaseActorCriticAgent):
-    """ Proposed Efficient Hybrid BNN Agent (256x256 1-bit). """
+    """ Proposed Efficient Hybrid BNN Agent (Shared Per-User 16->128->64, 2x 1-bit Hidden Layers). """
     def __init__(self, state_dim, action_dim_per_user, num_users, learning_rate=5e-4, gamma=0.99, entropy_coef=0.01):
-        model = BNNActorCritic(state_dim, action_dim_per_user, num_users, hidden_size=256)
+        model = BNNActorCritic(state_dim, action_dim_per_user, num_users)
         super().__init__(model, state_dim, action_dim_per_user, num_users, learning_rate, gamma, entropy_coef)

@@ -56,27 +56,33 @@ class DNNActorCritic(nn.Module):
 
 class FP32MatchedActorCritic(nn.Module):
     """
-    Iso-Architecture Baseline:
-    Exact same layer structure as the Proposed BNN (256 -> 256),
-    but implemented in full FP32 precision.
-    This directly isolates the architectural reduction from the binarization effect,
-    providing the required ablation study for Reviewer #2 & #3.
+    Iso-Architecture Baseline (Shared Per-User FP32):
+    Exact same layer structure as the Proposed Hybrid BNN:
+    [Per-User State (32) -> 16 -> 128 -> 64 -> Action (6)],
+    but implemented entirely in full FP32 precision.
     """
-    def __init__(self, state_dim, action_dim_per_user, num_users, hidden_size=256):
+    def __init__(self, state_dim, action_dim_per_user, num_users, embed_dim=16, hidden1=128, hidden2=64):
         super(FP32MatchedActorCritic, self).__init__()
+        if state_dim % num_users != 0:
+            raise ValueError(f"state_dim ({state_dim}) must be divisible by num_users ({num_users})")
         self.num_users = num_users
+        self.state_dim_per_user = state_dim // num_users
         self.action_dim_per_user = action_dim_per_user
-        self.hidden_size = hidden_size
+        self.embed_dim = embed_dim
+        self.hidden1 = hidden1
+        self.hidden2 = hidden2
 
-        # Actor
-        self.actor_l1 = nn.Linear(state_dim, hidden_size)
-        self.actor_l2 = nn.Linear(hidden_size, hidden_size)
-        self.actor_l3 = nn.Linear(hidden_size, num_users * action_dim_per_user)
+        # Shared per-user Actor (FP32)
+        self.actor_l1 = nn.Linear(self.state_dim_per_user, embed_dim)
+        self.actor_l2 = nn.Linear(embed_dim, hidden1)
+        self.actor_l3 = nn.Linear(hidden1, hidden2)
+        self.actor_l4 = nn.Linear(hidden2, action_dim_per_user)
 
-        # Critic
-        self.critic_l1 = nn.Linear(state_dim, hidden_size)
-        self.critic_l2 = nn.Linear(hidden_size, hidden_size)
-        self.critic_l3 = nn.Linear(hidden_size, 1)
+        # Shared per-user Critic with mean-pooling across users (FP32)
+        self.critic_l1 = nn.Linear(self.state_dim_per_user, embed_dim)
+        self.critic_l2 = nn.Linear(embed_dim, hidden1)
+        self.critic_l3 = nn.Linear(hidden1, hidden2)
+        self.critic_l4 = nn.Linear(hidden2, 1)
 
         self.htanh = nn.Hardtanh()
 
@@ -86,44 +92,55 @@ class FP32MatchedActorCritic(nn.Module):
         if state.dim() == 1:
             state = state.unsqueeze(0)
 
+        batch_size = state.shape[0]
+        x = state.view(batch_size, self.num_users, self.state_dim_per_user)
+
         # Actor
-        x_a = self.htanh(self.actor_l1(state))
+        x_a = self.htanh(self.actor_l1(x))
         x_a = self.htanh(self.actor_l2(x_a))
-        actor_output = self.actor_l3(x_a)
-        action_logits = actor_output.view(-1, self.num_users, self.action_dim_per_user)
+        x_a = self.htanh(self.actor_l3(x_a))
+        action_logits = self.actor_l4(x_a)
         action_probs = F.softmax(action_logits, dim=-1)
 
         # Critic
-        x_c = self.htanh(self.critic_l1(state))
+        x_c = self.htanh(self.critic_l1(x))
         x_c = self.htanh(self.critic_l2(x_c))
-        state_value = self.critic_l3(x_c)
+        x_c = self.htanh(self.critic_l3(x_c))
+        state_value = self.critic_l4(x_c.mean(dim=1))
 
         return action_probs, state_value
 
 
 class BNNActorCritic(nn.Module):
     """
-    Proposed Hybrid BNN Model.
-    Architecture:
+    Proposed Shared Per-User Hybrid BNN Model.
+    Architecture: [FP32 Input (32 -> 16) -> 128 (1-bit Bin) -> 64 (1-bit Bin) -> FP32 Output (6)]
     - Input & Output Interfaces: Float32 (preserves continuous resolution & probability gradients)
-    - Hidden Core: 1-bit Binarized Weights & Activations (XNOR-Popcount operations)
+    - Hidden Core (2 layers): 1-bit Binarized Weights & Activations (XNOR-Popcount operations)
     """
-    def __init__(self, state_dim, action_dim_per_user, num_users, hidden_size=256):
+    def __init__(self, state_dim, action_dim_per_user, num_users, embed_dim=16, hidden1=128, hidden2=64):
         super(BNNActorCritic, self).__init__()
+        if state_dim % num_users != 0:
+            raise ValueError(f"state_dim ({state_dim}) must be divisible by num_users ({num_users})")
         self.num_users = num_users
+        self.state_dim_per_user = state_dim // num_users
         self.action_dim_per_user = action_dim_per_user
-        self.hidden_size = hidden_size
+        self.embed_dim = embed_dim
+        self.hidden1 = hidden1
+        self.hidden2 = hidden2
 
-        # Actor
-        self.actor_l1 = nn.Linear(state_dim, hidden_size)
-        self.actor_l2 = BinarizedLinear(hidden_size, hidden_size)
-        self.actor_l3 = nn.Linear(hidden_size, num_users * action_dim_per_user)
+        # Shared per-user Actor: Hybrid FP32 - Bin - Bin - FP32
+        self.actor_l1 = nn.Linear(self.state_dim_per_user, embed_dim)
+        self.actor_l2 = BinarizedLinear(embed_dim, hidden1)
+        self.actor_l3 = BinarizedLinear(hidden1, hidden2)
+        self.actor_l4 = nn.Linear(hidden2, action_dim_per_user)
 
-        # Critic
-        self.critic_l1 = nn.Linear(state_dim, hidden_size)
-        self.critic_l2 = BinarizedLinear(hidden_size, hidden_size)
-        self.critic_l3 = nn.Linear(hidden_size, 1)
-        
+        # Shared per-user Critic with mean-pooling across users: Hybrid FP32 - Bin - Bin - FP32
+        self.critic_l1 = nn.Linear(self.state_dim_per_user, embed_dim)
+        self.critic_l2 = BinarizedLinear(embed_dim, hidden1)
+        self.critic_l3 = BinarizedLinear(hidden1, hidden2)
+        self.critic_l4 = nn.Linear(hidden2, 1)
+
         self.htanh = nn.Hardtanh()
 
     def forward(self, state):
@@ -132,82 +149,104 @@ class BNNActorCritic(nn.Module):
         if state.dim() == 1:
             state = state.unsqueeze(0)
 
-        # Actor: Hybrid FP32-Bin-FP32
-        x_a = self.htanh(self.actor_l1(state))
-        x_a = self.htanh(self.actor_l2(x_a)) # Binary Linear
-        x_a = binarize_activation(x_a)       # Binary Activation
-        actor_output = self.actor_l3(x_a)
-        action_logits = actor_output.view(-1, self.num_users, self.action_dim_per_user)
+        batch_size = state.shape[0]
+        x = state.view(batch_size, self.num_users, self.state_dim_per_user)
+
+        # Actor
+        x_a = self.htanh(self.actor_l1(x))
+        x_a = self.htanh(self.actor_l2(x_a))
+        x_a = self.htanh(self.actor_l3(x_a))
+        action_logits = self.actor_l4(x_a)
         action_probs = F.softmax(action_logits, dim=-1)
 
         # Critic
-        x_c = self.htanh(self.critic_l1(state))
+        x_c = self.htanh(self.critic_l1(x))
         x_c = self.htanh(self.critic_l2(x_c))
-        x_c = binarize_activation(x_c)
-        state_value = self.critic_l3(x_c)
+        x_c = self.htanh(self.critic_l3(x_c))
+        state_value = self.critic_l4(x_c.mean(dim=1))
 
         return action_probs, state_value
 
 
-def calculate_model_efficiency(state_dim, action_dim_per_user, num_users):
+def calculate_model_efficiency(state_dim, action_dim_per_user, num_users, embed_dim=16, hidden1=128, hidden2=64):
     """
-    Calculates exact parameter counts, theoretical memory footprints, and energy
-    per inference using standard 45nm CMOS process figures (Horowitz 2014):
-    - FP32 MAC: 4.6 pJ (4.6e-6 uJ)
-    - FP32 Add: 0.9 pJ (0.9e-6 uJ)
-    - 1-bit XNOR + Popcount: 0.1 pJ (0.1e-6 uJ)
+    Calculates exact deployable actor parameter counts, memory footprints, and inference energy
+    per step across `num_users` using standard 45nm CMOS process figures (Horowitz 2014):
+    - FP32 MAC (multiply-accumulate): 4.6 pJ (4.6e-6 uJ)
+    - 1-bit XNOR + Popcount op:       0.1 pJ (0.1e-6 uJ)
     """
+    if state_dim % num_users != 0:
+        raise ValueError(f"state_dim ({state_dim}) must be divisible by num_users ({num_users})")
+    state_dim_per_user = state_dim // num_users
     out_dim = num_users * action_dim_per_user
 
-    # 1. Baseline DNN (Actor only, deployed at edge)
-    # Layer 1: state_dim x 400 + 400
-    # Layer 2: 400 x 300 + 300
-    # Layer 3: 300 x out_dim + out_dim
+    # 1. Baseline DNN (centralized actor, 1 forward pass for all num_users)
     dnn_fp32_params = (state_dim * 400 + 400) + (400 * 300 + 300) + (300 * out_dim + out_dim)
     dnn_mem_kb = (dnn_fp32_params * 4) / 1024.0
-    dnn_flops = 2 * ((state_dim * 400) + (400 * 300) + (300 * out_dim))
-    dnn_energy_uj = dnn_flops * 4.6e-6
+    dnn_macs = (state_dim * 400) + (400 * 300) + (300 * out_dim)
+    dnn_energy_uj = dnn_macs * 4.6e-6
 
-    # 2. FP32 Matched (Actor only, 256 -> 256)
-    fp32_match_params = (state_dim * 256 + 256) + (256 * 256 + 256) + (256 * out_dim + out_dim)
+    # 2. FP32-Matched (shared per-user weights, executed across num_users per step)
+    fp32_match_params = (
+        (state_dim_per_user * embed_dim + embed_dim)
+        + (embed_dim * hidden1 + hidden1)
+        + (hidden1 * hidden2 + hidden2)
+        + (hidden2 * action_dim_per_user + action_dim_per_user)
+    )
     fp32_match_mem_kb = (fp32_match_params * 4) / 1024.0
-    fp32_match_flops = 2 * ((state_dim * 256) + (256 * 256) + (256 * out_dim))
-    fp32_match_energy_uj = fp32_match_flops * 4.6e-6
+    fp32_match_macs_per_user = (
+        (state_dim_per_user * embed_dim)
+        + (embed_dim * hidden1)
+        + (hidden1 * hidden2)
+        + (hidden2 * action_dim_per_user)
+    )
+    fp32_match_energy_per_user_uj = fp32_match_macs_per_user * 4.6e-6
+    fp32_match_energy_uj = num_users * fp32_match_energy_per_user_uj
 
-    # 3. Proposed Hybrid BNN (Actor only)
-    # Layer 1 (FP32): state_dim x 256 + 256
-    # Layer 2 (1-bit weights): 256 x 256 bits, bias 256 FP32
-    # Layer 3 (FP32): 256 x out_dim + out_dim
-    bnn_fp32_params = (state_dim * 256 + 256) + 256 + (256 * out_dim + out_dim)
-    bnn_1bit_params = 256 * 256
+    # 3. Proposed Hybrid BNN (shared per-user weights: L1 & L4 FP32, L2 & L3 1-bit weights + FP32 biases)
+    bnn_fp32_params = (
+        (state_dim_per_user * embed_dim + embed_dim)
+        + hidden1
+        + hidden2
+        + (hidden2 * action_dim_per_user + action_dim_per_user)
+    )
+    bnn_1bit_params = (embed_dim * hidden1) + (hidden1 * hidden2)
     bnn_mem_kb = ((bnn_fp32_params * 4) + (bnn_1bit_params * 0.125)) / 1024.0
-    
-    # Operations & Energy:
-    # Layer 1: FP32 MACs
-    # Layer 2: 1-bit XNOR-Popcount ops
-    # Layer 3: FP32 MACs
-    l1_flops = 2 * state_dim * 256
-    l2_ops = 2 * 256 * 256
-    l3_flops = 2 * 256 * out_dim
-    bnn_energy_uj = (l1_flops * 4.6e-6) + (l2_ops * 0.1e-6) + (l3_flops * 4.6e-6)
+
+    bnn_fp32_macs_per_user = (state_dim_per_user * embed_dim) + (hidden2 * action_dim_per_user)
+    bnn_1bit_ops_per_user = (embed_dim * hidden1) + (hidden1 * hidden2)
+    bnn_energy_per_user_uj = (bnn_fp32_macs_per_user * 4.6e-6) + (bnn_1bit_ops_per_user * 0.1e-6)
+    bnn_energy_uj = num_users * bnn_energy_per_user_uj
 
     return {
         'DNN': {
             'params': dnn_fp32_params,
+            'fp32_params': dnn_fp32_params,
+            'bin_params': 0,
             'memory_kb': dnn_mem_kb,
             'energy_uj': dnn_energy_uj,
-            'precision': 'FP32 (400x300)'
+            'energy_per_user_uj': dnn_energy_uj / num_users,
+            'num_users': num_users,
+            'precision': 'FP32 (400x300, Centralized)'
         },
         'FP32-Matched': {
             'params': fp32_match_params,
+            'fp32_params': fp32_match_params,
+            'bin_params': 0,
             'memory_kb': fp32_match_mem_kb,
             'energy_uj': fp32_match_energy_uj,
-            'precision': 'FP32 (256x256)'
+            'energy_per_user_uj': fp32_match_energy_per_user_uj,
+            'num_users': num_users,
+            'precision': f'FP32 ({embed_dim}->{hidden1}->{hidden2}, Shared)'
         },
         'Proposed BNN': {
             'params': bnn_fp32_params + bnn_1bit_params,
+            'fp32_params': bnn_fp32_params,
+            'bin_params': bnn_1bit_params,
             'memory_kb': bnn_mem_kb,
             'energy_uj': bnn_energy_uj,
-            'precision': 'Hybrid 1-bit (256x256)'
+            'energy_per_user_uj': bnn_energy_per_user_uj,
+            'num_users': num_users,
+            'precision': f'Hybrid 1-bit ({embed_dim}->{hidden1}->{hidden2}, Shared)'
         }
     }

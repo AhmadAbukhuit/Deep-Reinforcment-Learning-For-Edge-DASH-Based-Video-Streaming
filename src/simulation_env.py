@@ -119,8 +119,8 @@ class SingleUserPlayer:
         
         net_qoe = quality_utility - rebuf_penalty - switch_penalty
         
-        # Training reward: scaled to provide steep gradient against stalls
-        training_reward = (10.0 * quality_utility) - (100.0 * rebuffering_in_step) - (0.5 * switch_penalty)
+        # Training reward strictly aligned with Eq. (1) Net QoE (1.0 : 4.3 : 1.0)
+        training_reward = net_qoe
         
         return {
             'quality_utility': quality_utility,

@@ -1,3 +1,4 @@
+import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -13,8 +14,8 @@ class BinarizeActivation(torch.autograd.Function):
     def forward(ctx, input):
         # Save input for backward pass check
         ctx.save_for_backward(input)
-        # Apply sign function: +1 if >=0, -1 if <0
-        return input.sign()
+        # Apply strict binary sign function: +1 if >=0, -1 if <0
+        return torch.where(input >= 0, torch.ones_like(input), -torch.ones_like(input))
 
     @staticmethod
     def backward(ctx, grad_output):
@@ -46,8 +47,8 @@ class BinarizedLinear(nn.Linear):
         # Save real weights
         real_weights = self.weight
 
-        # Binarize weights (+1 or -1)
-        bin_weights = torch.sign(real_weights)
+        # Binarize weights strictly to {+1, -1}
+        bin_weights = torch.where(real_weights >= 0, torch.ones_like(real_weights), -torch.ones_like(real_weights))
 
         # --- THE STE TRICK FOR WEIGHTS ---
         # In forward pass, we use bin_weights.
@@ -56,7 +57,9 @@ class BinarizedLinear(nn.Linear):
         # So gradient passes straight through to 'real_weights'.
         weights_for_op = (bin_weights - real_weights).detach() + real_weights
 
-        # Perform linear operation using binarized inputs and weights
-        output = F.linear(bin_input, weights_for_op, self.bias)
-        
+        # Scale binary dot product to preserve unit activation variance across stacked layers
+        output = F.linear(bin_input, weights_for_op) / math.sqrt(self.in_features)
+        if self.bias is not None:
+            output = output + self.bias
+
         return output

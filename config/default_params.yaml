@@ -11,7 +11,7 @@ paths:
 # Simulation Parameters
 simulation:
   steps_per_episode: 100
-  num_episodes: 120
+  num_episodes: 250
   eval_episodes: 5
   num_users: 10 
 

@@ -11,22 +11,66 @@ paths:
 # Simulation Parameters
 simulation:
   steps_per_episode: 100
-  num_episodes: 250
+  num_episodes: 600
   eval_episodes: 5
-  num_users: 10 
+  num_users: 10
 
-# Hyperparameters
+# Physical HetNet, OFDMA & Caching Parameters
+network:
+  mbs_radius_m: 500.0
+  num_sbs: 5
+  sbs_radius_m: 200.0
+  mbs_bw_mhz: 10.0
+  sbs_bw_mhz: 5.0
+  mbs_tx_dbm: 43.0
+  sbs_tx_dbm: 30.0
+  noise_psd_dbm_hz: -174.0
+  noise_figure_db: 7.0
+  ext_interference_dbm: -88.0
+  shadowing_std_db: 6.0
+  fading_corr: 0.85
+  max_spectral_eff: 6.0
+  mobility_std_m: 1.5
+  min_rate_bps: 50000.0
+  trace_len: 2000
+
+caching:
+  num_videos: 10
+  zipf_zeta: 1.2
+  sbs_cache_top_k: 5       # Videos 0..4 cached at levels {0, 1} (240p, 360p) at Tier 2 SBS
+  mec_cache_mid_k: 6       # Videos 0..5 cached at levels {2, 3} (480p, 720p) at Tier 3 MEC
+  mec_cache_hd_k: 3        # Videos 0..2 cached at level 4 (1080p) at Tier 3 MEC
+  mec_cpu_ghz: 25.0
+  transcode_cycles_per_byte: 5900.0
+  cloud_rtt_sec: 0.08
+  cloud_backhaul_mbps: 20.0
+
+# PPO + GAE Hyperparameters (equally tuned over [1e-4, 3e-4, 5e-4, 1e-3] in Phase 2)
 hyperparameters:
+  ppo:
+    gamma: 0.99
+    gae_lambda: 0.95
+    clip_eps: 0.2
+    ppo_epochs: 4
+    minibatches: 2
+    entropy_coef_start: 0.03
+    entropy_coef_end: 0.002
+    value_coef: 0.5
+    max_grad_norm: 0.5
+    reward_scale: 0.2
+  centralized_fp32:
+    lr: 0.0005
   dnn:
-    lr: 0.0001
+    lr: 0.0005
     gamma: 0.99
     entropy_coef: 0.01
   fp32_matched:
     lr: 0.0005
     gamma: 0.99
     entropy_coef: 0.01
+  int8_matched:
+    lr: 0.001
   bnn:
-    lr: 0.0005
+    lr: 0.001
     gamma: 0.99
     entropy_coef: 0.01
-  bitrate_training_boost: 0.0

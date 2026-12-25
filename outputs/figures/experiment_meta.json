@@ -1,17 +1,86 @@
 {
+  "timestamp": "2026-12-25T01:11:36.274836",
+  "git_commit": "0b0feb3",
+  "runtime_sec": 1643.1,
+  "python_version": "3.13.5",
+  "torch_version": "2.9.0+cu128",
+  "numpy_version": "2.3.4",
+  "scipy_available": false,
+  "cpu_count": 32,
+  "max_workers": 24,
+  "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.41",
+  "cuda_available": true,
+  "gpu_name": "NVIDIA GeForce RTX 4080 Laptop GPU",
   "seeds": [
-    42,
-    142,
-    242,
-    342,
-    442
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
   ],
-  "num_seeds": 5,
   "user_counts": [
     5,
     10,
     15,
     25,
     50
-  ]
+  ],
+  "focal_users": 50,
+  "num_episodes": 600,
+  "sim_steps": 100,
+  "eval_episodes": 5,
+  "ppo_updates_per_model": 4800,
+  "model_lrs": {
+    "Centralized FP32": 0.0005,
+    "FP32-Matched": 0.0005,
+    "INT8-Matched": 0.001,
+    "Proposed BNN": 0.001
+  },
+  "ppo_config": {
+    "gamma": 0.99,
+    "gae_lambda": 0.95,
+    "clip_eps": 0.2,
+    "ppo_epochs": 4,
+    "minibatches": 2,
+    "entropy_coef_start": 0.03,
+    "entropy_coef_end": 0.002,
+    "value_coef": 0.5,
+    "max_grad_norm": 0.5,
+    "reward_scale": 0.2
+  },
+  "pre_specified_ni_margin_qoe": 0.25,
+  "network_config": {
+    "mbs_radius_m": 500.0,
+    "num_sbs": 5,
+    "sbs_radius_m": 200.0,
+    "mbs_bw_mhz": 10.0,
+    "sbs_bw_mhz": 5.0,
+    "mbs_tx_dbm": 43.0,
+    "sbs_tx_dbm": 30.0,
+    "noise_psd_dbm_hz": -174.0,
+    "noise_figure_db": 7.0,
+    "ext_interference_dbm": -88.0,
+    "shadowing_std_db": 6.0,
+    "fading_corr": 0.85,
+    "max_spectral_eff": 6.0,
+    "mobility_std_m": 1.5,
+    "min_rate_bps": 50000.0,
+    "trace_len": 2000
+  },
+  "caching_config": {
+    "num_videos": 10,
+    "zipf_zeta": 1.2,
+    "sbs_cache_top_k": 5,
+    "mec_cache_mid_k": 6,
+    "mec_cache_hd_k": 3,
+    "mec_cpu_ghz": 25.0,
+    "transcode_cycles_per_byte": 5900.0,
+    "cloud_rtt_sec": 0.08,
+    "cloud_backhaul_mbps": 20.0
+  }
 }

@@ -10,217 +10,173 @@
 \usepackage{booktabs}
 \usepackage{url}
 
-% Point to the figures folder
 \graphicspath{{figures/}}
-\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
-\setlength{\abovecaptionskip}{4pt}
-\setlength{\belowcaptionskip}{2pt}
+\setlength{\textfloatsep}{5pt plus 1pt minus 1pt}
+\setlength{\floatsep}{4pt plus 1pt minus 1pt}
+\setlength{\intextsep}{4pt plus 1pt minus 1pt}
+\setlength{\dbltextfloatsep}{6pt plus 1.5pt minus 1.5pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{0.5pt}
 
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
 \begin{document}
 
-\title{Robust and Lightweight Edge-DASH: A Hybrid Binarized Neural Network Actor-Critic Approach for Adaptive Video Streaming}
+\title{Robust and Lightweight Edge-DASH\@: A Hybrid Binarized Neural Network PPO Approach for Adaptive Video Streaming}
 
 \author{
-\IEEEauthorblockN{1\textsuperscript{st} Ahmad Abukhuit, 2\textsuperscript{nd} Moad Mowafi, 3\textsuperscript{rd} Omar Al Jarrah}
-\IEEEauthorblockA{\textit{Department of Network Engineering and Security} \\
-\textit{Jordan University of Science and Technology, Irbid, Jordan}\\
-Emails: azabukhuit24@cit.just.edu.jo, mowafi@just.edu.jo, oyaljarrah1@just.edu.jo}
+\IEEEauthorblockN{
+Ahmad Abukhuit\IEEEauthorrefmark{1}, 
+Moad Mowafi\IEEEauthorrefmark{1}, and 
+Omar Al Jarrah\IEEEauthorrefmark{1}\IEEEauthorrefmark{2}
+}
+
+\IEEEauthorblockA{\IEEEauthorrefmark{1}\textit{Department of Network Engineering and Security}\\
+\textit{Jordan University of Science and Technology}, Irbid, Jordan\\
+Email: \{azabukhuit24@cit.just.edu.jo, mowafi@just.edu.jo, oyaljarrah1@just.edu.jo\}}
+
+\IEEEauthorblockA{\IEEEauthorrefmark{2}\textit{Department Name (for 2nd University)}\\
+\textit{Abu Dhabi University}, Abu Dhabi, UAE\\
+Email: oma.al-jarrah@adu.ac.ae}
 }
 
 \maketitle
 
 \begin{abstract}
-Dynamic Adaptive Streaming over HTTP (DASH) is the standard for mobile video delivery, where Deep Reinforcement Learning (DRL) effectively coordinates Bitrate Adaptation (BrA) and server selection in Multi-access Edge Computing (MEC) networks. However, conventional full-precision (FP32) DRL models incur heavy memory and energy overheads that hinder edge deployment. We propose \textit{Robust and Lightweight Edge-DASH (RL-Edge-DASH)}, an edge framework powered by a shared per-user Hybrid Binarized Neural Network Advantage Actor-Critic (BNN-A2C) agent. By constraining hidden weights and activations to 1-bit values ($\{-1, +1\}$) while preserving FP32 input/output interfaces, floating-point matrix multiplications become bitwise XNOR and Popcount operations. Through a three-way iso-architecture ablation across 5--50 users (5 seeds, 250 QoE-aligned episodes), we isolate weight sharing from 1-bit binarization. At peak congestion ($N=50$), the deployable BNN Actor reduces memory by 99.8\% ($7.9\times$ from binarization, to 5.6\,KB) and estimated compute-only inference energy by $15.2\times$ ($10.0\times$ from binarization, to $0.257\,\mu$J/step) over the Baseline DNN. It also cuts cloud backhaul offloading by 74.6\% (5.8\% vs.\ 22.8\%, median 0.0\%), wins 5/5 seeds in training convergence (paired $t=5.61$), improves mean test Net QoE over the Baseline DNN ($-18.54 \pm 5.59$ vs.\ $-19.23 \pm 1.36$), and matches FP32-Matched ($-17.97 \pm 12.61$) with $2.3\times$ tighter cross-seed variance, trading higher switching ($0.57$ vs.\ $0.07$ switches/step) for lightweight edge deployment.
+Dynamic Adaptive Streaming over HTTP (DASH) in Multi-access Edge Computing (MEC) increasingly relies on Deep Reinforcement Learning (DRL) to coordinate bitrate adaptation and multi-tier caching. However, conventional full-precision (FP32) policies incur memory and compute overheads that hinder compact, cache-resident edge deployment. We propose \textit{RL-Edge-DASH}, a shared per-user Hybrid Binarized Neural Network Proximal Policy Optimization (BNN-PPO) framework that pairs FP32 input/output interfaces with a 1-bit hidden core ($\{-1, +1\}$), converting matrix multiplications into bitwise XNOR-Popcount operations. We conduct a four-way iso-architecture ablation Centralized FP32, shared FP32-Matched, shared INT8-Matched, and Proposed BNN using unified PPO+GAE, equally tuned learning rates, and 10 independent seeds across unseen heterogeneous network topologies ($N=5$--$50$ users) featuring 3GPP path loss, fading, Zipf caching, shared 25\,GHz transcoding, and finite cloud backhaul. At $N=50$, the deployable BNN Actor occupies 5.6\,KB (7.9$\times$ smaller than FP32-Matched, 2.6$\times$ smaller than INT8 weights, 595.1$\times$ smaller than Centralized FP32), cuts estimated 45\,nm CMOS compute-only energy by 10.0$\times$ vs.\ FP32-Matched (0.257\,$\mu$J/step), and achieves 19.2\,$\mu$s/step in bit-packed C (5.9$\times$ faster than FP32-Matched, 2.3$\times$ faster than INT8). Against FP32-Matched, BNN passes our pre-specified non-inferiority test ($\Delta_{\mathrm{NI}}=0.25$) at $N=10$--$50$ (at $N=50$: $+0.108$, 95\% CI $[-0.093, +0.310]$, $p_{\mathrm{NI}}=0.0015$), beats FESTIVE ($p=0.012$) and Centralized FP32 ($p<10^{-4}$), and beats BBA at $N=10$--$25$ ($p\le 0.006$), while INT8-Matched achieves the highest peak-load QoE ($+1.785$ vs.\ $+1.536$, $p=0.0032$), exposing a clear precision-efficiency Pareto frontier.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Actor-Critic (A2C), BNN, DASH, Edge Computing, Iso-Architecture Ablation, Video Streaming.
+Binarized Neural Networks (BNN), DASH, Edge Computing, Iso-Architecture Ablation, PPO, Quantized DRL, Video Streaming.
 \end{IEEEkeywords}
 
+\begin{figure*}[t]\label{fig:arch}
+    \centering
+    \includegraphics[width=0.84\textwidth]{fig_system_architecture.png}
+    \caption{Multi-tier Edge-DASH architecture with the on-policy Hybrid BNN-PPO agent hosted at the Tier~3 MEC server. The per-user context Critic $V_\phi(s_{u,t},\bar{h}_t)$ is used only during training and discarded for edge deployment.}
+\end{figure*}
+
 \section{Introduction}
-Dynamic Adaptive Streaming over HTTP (DASH) is the standard to maintain a satisfactory Quality of Experience (QoE) under fluctuating network conditions. DASH enables client devices to adaptively select video bitrates based on estimated bandwidth, throughput, and buffer occupancy.
+Dynamic Adaptive Streaming over HTTP (DASH)~\cite{dash_standard} enables mobile clients to adapt video bitrates under time-varying wireless conditions. Classical heuristics based purely on playback buffer occupancy or throughput estimation~\cite{bandwidth_est} struggle to coordinate multi-user contention, multi-tier edge caching, transcoding delays, and finite cloud backhaul capacity. Deep Reinforcement Learning (DRL) has therefore emerged as a promising alternative for edge-assisted bitrate adaptation~\cite{pensieve2017, 1, bozorgchenani2026reinforcing, wang2024adaptive, bi2024twostage}.
 
-Traditional algorithms (e.g., buffer-based or throughput-based approaches) often struggle to adapt to highly dynamic network environments (e.g., Vehicular Ad Hoc Networks (VANETs), and Mobile Edge Computing (MEC) with high user mobility). Consequently, Deep Reinforcement Learning (DRL) has emerged as a powerful alternative. Recently, \textit{Naseh et al.} \cite{1} successfully deployed DRL agents at the Macro Base Station (MBS) to jointly optimize Bitrate Allocation (BrA) and User-to-Server Allocation (USA). Their research showed that DRL can effectively manage the trade-offs among edge transcoding, caching, and backhaul utilization, complementing recent multi-tier MEC video streaming and DRL frameworks \cite{wang2024adaptive, bi2024twostage}.
+Despite strong control potential, deploying large full-precision (FP32) centralized policies introduces memory and arithmetic overhead that conflicts with L1-cache-resident, low-power execution on densely shared edge nodes and future embedded radio controllers. A centralized multi-user multilayer perceptron (MLP) with hundreds of thousands of parameters not only scales poorly with user count $N$ ($>3.3$\,MB at $N=50$), exceeding typical L1 data-cache capacity, but also risks overfitting to specific training user positions on unseen cell topologies.
 
-However, the deployment of DRL agents presents a big challenge for edge computing and mobile devices. The inference engine in \cite{1}, like most DRL models, relies on deep, full-precision (FP32) Deep Neural Networks (DNNs). This places big demands on memory, which conflicts with the limited power and resources of mobile devices. Running a large deep neural network on an edge router or mobile device results in inference delays and power drain, reducing the benefits of intelligent adaptation. With the expansion of 5G networks, reducing the energy footprint of edge AI becomes a priority for sustainable deployments.
+To address both scalability and compute efficiency, we propose \textit{Robust and Lightweight Edge-DASH (RL-Edge-DASH)}, which combines (i) a \textbf{permutation-equivariant shared per-user policy} with context-conditioned per-user Critic evaluation under unified Proximal Policy Optimization (PPO)~\cite{schulman2017ppo}, and (ii) \textbf{hybrid 1-bit binarization}~\cite{2, courbariaux2016binarized, sayed2023bnn} that retains FP32 input/output interfaces while constraining the two hidden layers to $\{-1, +1\}$ for bitwise XNOR and Population Count (Popcount) execution. Rather than asserting superiority without isolation, we conduct a rigorous \textbf{four-way precision ablation} comparing: (1) a Centralized FP32 baseline using the $400 \times 300$ hidden widths from~\cite{1}, (2) a shared per-user FP32-Matched model, (3) a shared per-user symmetric INT8 quantization-aware training (QAT) model, and (4) the Proposed shared per-user Hybrid BNN.
 
-The proposed framework introduces an integration of \textit{Binarized Neural Networks (BNNs)} into the Edge-DASH framework. By constraining weights and activations to binary values ($\{-1, +1\}$) \cite{2, courbariaux2016binarized, sayed2023bnn}, we replace the floating-point multiplications with hardware-efficient bitwise XNOR and population count operations. This theoretically reduces the model size by up to $32\times$ and accelerates inference.
-
-BNNs significantly compress memory footprints and enable ultra-fast, energy-efficient inference suited for edge deployment. Furthermore, the inherent quantization noise of BNNs acts as a natural regularizer, preventing the policy from overfitting to transient channel spikes. However, extreme quantization can induce training instability. To address this, we introduce multi-user Shannon entropy regularization and normalized advantage scaling. Furthermore, we perform an iso-architecture ablation comparing the centralized FP32-Baseline ($400 \times 300$), a shared per-user FP32-Matched baseline ($16 \to 128 \to 64$), and the Proposed shared per-user Hybrid BNN ($16 \to 128 \to 64$ with two 1-bit hidden layers), rigorously disentangling weight sharing and architectural downsizing from 1-bit binarization gains.
+\subsection{Related Work}
+Adaptive video streaming in Multi-access Edge Computing (MEC) networks has progressed from Pensieve's client-side actor-critic ABR~\cite{pensieve2017} to joint edge-transcoding and caching coordination~\cite{transcoding_model, wang2024adaptive, bi2024twostage}. Naseh \textit{et al.}~\cite{1} deployed a centralized DDPG agent with $400 \times 300$ hidden layers for Edge-DASH, and Bozorgchenani \textit{et al.}~\cite{bozorgchenani2026reinforcing} extended this line to multi-objective streaming optimization. In parallel, 1-bit Binarized Neural Networks (BNNs)~\cite{2, courbariaux2016binarized, sayed2023bnn} and efficient bit-packed runtimes such as Larq Compute Engine~\cite{bannink2021larq} demonstrate dramatic memory and arithmetic reductions for embedded inference. However, isolating the true QoE cost of 1-bit vs.\ INT8 vs.\ FP32 precision inside an on-policy multi-user MEC-DASH controller with per-user OFDMA channels, real transcoding/backhaul delays, equal hyperparameter tuning, classical ABR baselines, unseen-topology evaluation, and native bit-packed latency measurements remains under-explored. This paper fills that gap.
 
 \section{System Model}
-We consider a discrete-time dynamic network system modeling a downlink multi-access edge computing (MEC) environment designed for adaptive video streaming. The physical architecture is visualized in Fig.~\ref{fig:arch}.
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.92\linewidth]{fig_system_architecture.png}
-    \caption{Proposed Multi-Tier Edge-DASH Architecture with On-Policy Hybrid BNN-A2C. The agent resides in the Tier 3 MEC layer, receiving uplink states $S_t$ (blue) and per-user QoE rewards $r_{u,t}$ (red), computing on-policy advantages via $V_\phi(S_t)$, and transmitting discrete bitrate actions $A_t$ (green).}
-    \label{fig:arch}
-\end{figure}
-
-The system is composed of four functional tiers, defined as follows:
+We model a discrete-time downlink Heterogeneous Network (HetNet) with four functional tiers (Fig.~\ref{fig:arch}), matching our Python simulator one-to-one.
 
 \subsection{Tier 1: User Equipment and DASH Client Model}
-The system serves a set of Mobile Users (MUs), denoted by $\mathcal{U} = \{1, \dots, N\}$, distributed across the coverage area according to a spatial Poisson Point Process (PPP) \cite{ppp_networks}. Each MU is equipped with a DASH client compliant with the ISO/IEC 23009-1 standard \cite{dash_standard}.
+Active Mobile Users (MUs) $\mathcal{U}=\{1,\dots,N\}$ are placed uniformly in area within a 500\,m Macro Base Station (MBS) cell (homogeneous Poisson Point Process conditioned on $N$~\cite{ppp_networks}) and move via a pedestrian random walk ($\mathcal{N}(0, 1.5^2)$\,m per 1\,s step, reflected at the cell boundary). Each DASH client~\cite{dash_standard} requests 1.0\,s chunks from a discrete bitrate ladder $\mathcal{R}=\{300, 750, 1200, 1850, 2850, 4300\}$\,kbps (240p--1440p) with a playback buffer initialized at $B_0 = 2.0$\,s and clamped to $B_{\max} = 15.0$\,s. At step $t$, user $u$'s normalized state vector $s_{u,t} \in \mathbb{R}^{32}$ comprises: (i) buffer occupancy ($1$), (ii) previous bitrate index ($1$), (iii) 8-step histories of end-to-end download throughput, buffer occupancy, and selected bitrate indices ($8 \times 3 = 24$), and (iv) observable cache-tier indicators for the six bitrate rungs ($6$: $1.0$ direct Edge/MEC cache hit, $0.5$ MEC-transcodable, $0.0$ Cloud fetch). Concatenating users forms $S_t \in \mathbb{R}^{32N}$.
 
-Video content is segmented into chunks of constant duration $\tau = 1.0$\,s, and each chunk is pre-encoded into a set of discrete bitrate representations $\mathcal{R} = \{r_0, r_1, \dots, r_{M-1}\}$, ordered by increasing quality. The client maintains a playback buffer to mitigate network jitter. At time step $t$, the client measures its current buffer occupancy $B_t$ and estimates the available downlink channel bandwidth $\hat{C}_t$ using \textbf{Harmonic Mean Averaging} over previous downloads \cite{bandwidth_est}. In implementation, each user's normalized state vector $s_{u,t} \in \mathbb{R}^{32}$ comprises: (i) current buffer occupancy ($1$), (ii) previous bitrate index ($1$), (iii) 8-step histories of normalized throughput, buffer occupancy, and selected bitrate indices ($8 \times 3 = 24$), and (iv) the 6 normalized bitrate ladder levels ($6$). Concatenating all users forms the global state $S_t \in \mathbb{R}^{32N}$ transmitted via uplink to the MEC agent.
+\subsection{Tier 2: Radio Access Network (MBS + SBS OFDMA)}
+The coverage area contains one central MBS (10\,MHz bandwidth, 43\,dBm transmit power) and five Small Base Stations (SBSs, 5\,MHz each, 30\,dBm, 200\,m offloading radius) placed in the $[120, 380]$\,m annulus~\cite{hetnets}. Users inside an SBS coverage disk associate with the nearest SBS (small-cell offloading); remaining users connect to the MBS. Each base station divides its bandwidth equally among its currently associated users ($B_{\mathrm{user}} = B_{\mathrm{BS}} / N_{\mathrm{BS}}$). Propagation follows 3GPP urban path loss ($128.1 + 37.6\log_{10} d_{\mathrm{km}}$ for MBS; $140.7 + 36.7\log_{10} d_{\mathrm{km}}$ for SBS), temporally correlated log-normal shadowing (AR(1), $\rho=0.85$, $\sigma=6$\,dB), and correlated Rayleigh fading ($\rho=0.85$)~\cite{wireless_channel}. Accounting for thermal noise ($-174$\,dBm/Hz + 7\,dB noise figure) and proportionally scaled external interference ($-88$\,dBm across each full band), each user's per-step Shannon capacity~\cite{5g_nr} is:
+\begin{equation}
+C_{u,t} = \max\!\big(50\,\mathrm{kbps},\, B_{\mathrm{user}} \min(6.0, \log_2(1 + \mathrm{SINR}_{u,t}))\big).
+\end{equation}
 
-\subsection{Tier 2: Radio Access Network (Small Cells)}
-The macro coverage is overlaid with Small Base Stations (SBSs) operating on orthogonal frequency bands to minimize inter-cell interference and enhance capacity in dense areas \cite{hetnets}. The downlink transmission is modeled using Orthogonal Frequency-Division Multiple Access (OFDMA), characteristic of 5G NR networks \cite{5g_nr}. The achievable data rate $C_{u,t}$ for a user $u$ at time $t$ is modeled by the Shannon-Hartley theorem, constrained by available bandwidth resources and the instantaneous Signal-to-Interference-plus-Noise Ratio (SINR), accounting for path loss and fading \cite{wireless_channel}. Chunks of baseline representations ($\le 750$\,kbps) are cached locally at Tier 2 SBSs for immediate delivery.
-
-\subsection{Tier 3: Macro MEC Server and Execution Environment}
-The Macro Base Station (MBS) is integrated with an MEC server possessing finite computational resources and storage capacity \cite{mec_etsi}. This tier serves two critical functions:
-
-\subsubsection{Content Caching and Transcoding}
-The MEC storage implements a caching policy following a popularity-aware Zipf distribution \cite{zipf_caching} to serve frequently requested chunks locally for intermediate bitrates ($1.2$\,Mbps to $1.85$\,Mbps). If a requested bitrate $r_i$ is not cached, but a higher quality $r_j (j > i)$ is available, the MEC performs real-time transcoding, introducing a computational delay $\delta_{trans}$ proportional to the complexity conversion \cite{transcoding_model}.
-
-\subsubsection{Decision Execution}
-The MEC hosts the proposed BNN agent. The agent works centrally, collecting the state information $S_t$ from all active users. Based on its policy, it outputs action $A_t$ by selecting the discrete bitrate index for the next chunk for each user.
+\subsection{Tier 3: MEC Caching, Transcoding, and Policy Host}
+Ten videos ($K=10$) are requested according to a Zipf distribution $P_m = m^{-\zeta} / \sum_{k=1}^{K} k^{-\zeta}$ ($\zeta=1.2$)~\cite{zipf_caching}. Tier~2 SBSs cache low rungs (240p--360p) for the top 5 videos ($0$ extra delay on hit when SBS-attached). The Tier~3 MEC server caches intermediate rungs (480p--720p) for the top 6 videos and 1080p for the top 3 videos ($0$ extra delay on hit). When a requested rung $r_i$ misses direct cache but a higher rung $r_j > r_i$ of that video is cached at the MEC, the MEC performs real-time transcoding~\cite{transcoding_model}, sharing its $\Omega_s = 25$\,GHz CPU equally among all $N_{\mathrm{tr}}$ concurrent transcoding users:
+\begin{equation}
+\delta_{\mathrm{trans}, u} = \frac{(R_{u,t}\tau / 8) \cdot 5900}{\Omega_s / N_{\mathrm{tr}}}.
+\end{equation}
 
 \subsection{Tier 4: Cloud Repository and Backhaul}
-The cloud serves as the origin server, storing the complete catalog of all video bitrates $\mathcal{R}$ (including 1080p and 1440p). Requests not satisfied by MEC are forwarded to the cloud via a wired backhaul link with finite capacity, incurring additional round-trip delays \cite{backhaul_constraints}.
+Requests missing both direct caches and MEC transcoding (e.g., 1440p, or unpopular videos) are fetched from the Cloud origin over a shared finite wired backhaul ($B_{\mathrm{bh}} = 20$\,Mbps) with round-trip latency $\mathrm{RTT} = 80$\,ms~\cite{backhaul_constraints}:
+\begin{equation}
+\delta_{\mathrm{cloud}, u} = \mathrm{RTT} + \frac{R_{u,t}\tau}{B_{\mathrm{bh}} / N_{\mathrm{cl}}},
+\end{equation}
+where $N_{\mathrm{cl}}$ is the number of concurrent Cloud fetches. Total chunk download time is $D_{u,t} = \min\!\big(R_{u,t}\tau/C_{u,t} + \delta_{\mathrm{tier},u},\; B_{\max}\big)$.
 
 \section{Problem Formulation}
-The main objective is to maximize the Quality of Experience (QoE) for $N$ users over a streaming session of duration $T$. The QoE for user $u$ at time $t$ is formulated as a weighted utility function:
-
+Following standard DASH utility benchmarks~\cite{pensieve2017}, each user's per-step Quality of Experience (QoE) scores the \textit{played} chunk bitrate $R_{u,t}$ (in Mbps):
 \begin{equation}
-QoE_{u,t} = q(\tilde{R}_{u,t}) - \alpha \cdot T_{stall, u, t} - \beta \cdot |R_{u,t} - R_{u,t-1}|
+\mathrm{QoE}_{u,t} = R_{u,t} - \alpha \, T_{\mathrm{stall}, u, t} - \beta \, |R_{u,t} - R_{u,t-1}|,
 \label{eq:qoe}
 \end{equation}
-
-Where $\tilde{R}_{u,t} = C_{u,t}$ denotes the effective delivered throughput (in Mbps) with linear perceptual utility $q(\tilde{R}_{u,t}) = \tilde{R}_{u,t}$, $R_{u,t}$ denotes the selected chunk bitrate (in Mbps), $T_{stall,u,t}$ denotes the rebuffering duration caused by bandwidth deficit, and the final term penalizes visual instability (quality switching). Following standard DASH benchmarks \cite{pensieve2017}, we parameterize $\alpha = 4.3$ and $\beta = 1.0$, heavily penalizing playback interruptions while maintaining visual continuity.
-
-This optimization is subject to strict edge hardware constraints:
+where $T_{\mathrm{stall}, u, t} = \max(0, D_{u,t} - B_{u,t})$ is the rebuffering duration, $\alpha = 4.3$, and $\beta = 1.0$. The switching term is zero on step $0$. The objective is to maximize mean per-user QoE across all $N$ users and $T$ steps subject to edge memory, arithmetic energy, and inference-latency budgets:
 \begin{equation}
-\mathcal{C}_{inference} \leq \mathcal{C}_{max}, \quad \mathcal{E}_{inference} \le \mathcal{E}_{\max}, \quad \mathcal{M}_{model} \le \mathcal{M}_{\max}
+\mathcal{C}_{\mathrm{inf}} \le \mathcal{C}_{\max}, \quad \mathcal{E}_{\mathrm{inf}} \le \mathcal{E}_{\max}, \quad \mathcal{M}_{\mathrm{model}} \le \mathcal{M}_{\max}.
 \end{equation}
-where $\mathcal{C}_{max}$, $\mathcal{E}_{\max}$, and $\mathcal{M}_{\max}$ represent the limited computational, energy, and memory budgets of the edge server. Standard DNN-based agents break these constraints due to heavy floating-point matrix multiplications.
+Fitting the deployed policy entirely inside a compact L1 data cache (typically 32--64\,KB on edge/embedded cores) eliminates DRAM fetches and keeps step latency well below chunk duration.
 
-\section{Proposed Solution: Hybrid BNN-A2C}
-To address the computational bottleneck while maintaining high control accuracy, we propose a \textbf{Hybrid Precision Binarized Advantage Actor-Critic (BNN-A2C)} agent. Unlike fully binarized models which suffer from severe information loss in regression tasks, our proposed architecture strategically mixes precision levels.
+\section{Proposed Solution: Hybrid BNN-PPO}
 
-\subsection{Hybrid Precision Architecture}
-We designed the actor network with a specific hybrid topology to balance the granularity of continuous state inputs with the efficiency of binary processing:
+\subsection{Shared Per-User Hybrid Precision Architecture}
+To ensure parameter count remains invariant to user density $N$ and the policy stays permutation-equivariant across arbitrary user orderings, the Actor maps each user's 32-dim state independently through shared weights:
+\[
+32 \xrightarrow{\text{FP32}} 16 \xrightarrow{\text{Hidden}} 128 \xrightarrow{\text{Hidden}} 64 \xrightarrow{\text{FP32}} 6.
+\]
+FP32 input/output interfaces preserve continuous telemetry sensitivity (buffer occupancy, throughput history) and smooth Softmax action logits. In the \textbf{Proposed BNN}, the two hidden layers ($16 \!\to\! 128$ and $128 \!\to\! 64$; 10,240 of 11,350 Actor parameters) binarize both weights and activations via $\mathrm{Sign}(x) = +1$ for $x \ge 0$ and $-1$ for $x < 0$~\cite{courbariaux2016binarized}, computing scaled dot products via bitwise XNOR and Popcount~\cite{2}:
+\begin{equation}
+A_b \cdot W_b = \frac{2 \cdot \mathrm{Popcount}(\mathrm{XNOR}(A_b, W_b)) - d}{\sqrt{d}},
+\end{equation}
+where $d$ is the input dimension. The $1/\sqrt{d}$ factor preserves unit activation variance across stacked binary layers. To form a complete precision ladder, our \textbf{INT8-Matched} comparator replaces those same two hidden layers with symmetric 8-bit QAT (per-tensor activation absmax, per-output-channel weight absmax, quantized to $[-127, 127]$), while \textbf{FP32-Matched} keeps them in FP32. Hardtanh bounds intermediate activations to $[-1, 1]$.
 
-\subsubsection{Float32 Input/Output Interface}
-The input layer (State Interface) and output layer (Action Interface) are retained in full 32-bit floating-point precision (Float32).
+\subsection{Per-User Context Critic and Unified PPO+GAE}
+All four architectures are trained with the identical on-policy \textbf{Proximal Policy Optimization (PPO)} algorithm~\cite{schulman2017ppo} and \textbf{Generalized Advantage Estimation (GAE)}:
 \begin{itemize}
-    \item \textbf{Input Sensitivity:} The state vector $S_t$ contains sensitive metrics such as buffer occupancy ($B_t$) and throughput estimates ($\hat{C}_t$). Converting these inputs immediately to $\pm 1$ destroys the context that reflects network congestion levels.
-    \item \textbf{Output Granularity:} The final layer outputs continuous Float32 values (logits) to ensure the policy generates differentiable probability distributions.
+    \item \textbf{Per-User Context Critic:} For the three shared models, the Critic encodes each user's state into $h_{u,t} \in \mathbb{R}^{64}$ (matching the Actor's hidden precision), concatenates the mean-pooled global cell context $\bar{h}_t = \frac{1}{N}\sum_{v=1}^{N} h_{v,t}$, and outputs a user-specific baseline $V_\phi(s_{u,t}, \bar{h}_t)$. For Centralized FP32, the Critic uses $32N \!\to\! 400 \!\to\! 300 \!\to\! N$. Critics are discarded at edge deployment.
+    \item \textbf{Discrete Policy \& Advantages:} For each user $u$, logits $z_{u,t}\in\mathbb{R}^6$ define $\pi_\theta(a_{u,t}\mid s_{u,t})=\mathrm{Softmax}(z_{u,t})$, sampled during training and executed via $\arg\max$ during evaluation. Per-user rewards follow Eq.~\eqref{eq:qoe} scaled uniformly by $0.2$ (preserving the exact $1:4.3:1$ QoE ratios). GAE ($\gamma=0.99$, $\lambda_{\mathrm{GAE}}=0.95$) computes advantages $\hat{A}_{u,t}$, globally normalized across each rollout.
+    \item \textbf{Clipped Surrogate, Entropy Annealing, and STE:} Each 100-step episode runs 4 PPO epochs $\times$ 2 minibatches (8 gradient updates/episode; clip $\epsilon=0.2$, value-loss weight $0.5$, independent Actor/Critic gradient clipping at $0.5$). Entropy weight anneals linearly from $0.03 \!\to\! 0.002$ and learning rate decays linearly to $0.1\times$ base LR. For BNN layers, gradients traverse $\mathrm{Sign}$ via the clipped Straight-Through Estimator $\partial A_b/\partial A = \mathbf{1}_{|A|\le 1}$, and real-valued latent weights are clamped to $[-1, 1]$ after each Adam step~\cite{courbariaux2016binarized}.
 \end{itemize}
 
-\subsubsection{Binarized Hidden Core}
-The computationally intensive hidden layers are fully binarized. We replace standard weights $W$ and activations $A$ with their binary equivalents using the deterministic Sign function ($\text{Sign}(x) = +1$ for $x \ge 0$, and $-1$ for $x < 0$):
-
-\begin{equation}
-W_b = \text{Sign}(W), \quad A_b = \text{Sign}(A)
-\end{equation}
-
-This allows us to replace the computationally expensive floating-point dot products with lightweight XNOR and Population Count (Popcount) operations \cite{2}:
-
-\begin{equation}
-A_b \cdot W_b = 2 \cdot \text{Popcount}(\text{XNOR}(A_b, W_b)) - d
-\end{equation}
-where $d$ is the input vector dimension. Across stacked binary hidden layers, each dot product is scaled by $1/\sqrt{d}$ to preserve unit activation variance and prevent gradient saturation.
-
-For the binarized parameters, 1-bit quantization yields a direct theoretical $32\times$ memory reduction ($32\,\text{bits} \to 1\,\text{bit}$) and up to $46\times$ energy savings per MAC operation on standard CMOS logic \cite{horowitz2014computing}.
-
-\subsection{Algorithm: Advantage Actor-Critic with Multi-User Formulation}
-To map the continuous actor outputs to discrete bitrates and multi-user representation, we formulate the decision process as a multi-user discrete Advantage Actor-Critic (A2C):
-
-\textbf{1) Discrete Policy Formulation:} For each active user $u \in \{1, \dots, N\}$, the Actor outputs logits $z_u \in \mathbb{R}^M$. The probability of assigning discrete bitrate $r_m \in \mathcal{R}$ is defined by the Softmax distribution:
-\begin{equation}
-\pi_\theta(a_{u,t} = m \mid S_t) = \frac{\exp(z_{u,m})}{\sum_{j=0}^{M-1} \exp(z_{u,j})}
-\end{equation}
-During training, actions are sampled stochastically ($a_{u,t} \sim \pi_\theta$) to ensure robust exploration. During edge inference, the policy executes deterministic greedy selection:
-\begin{equation}
-a_{u,t}^* = \arg\max_{m \in \{0, \dots, M-1\}} \pi_\theta(a_{u,t} = m \mid S_t)
-\end{equation}
-
-\textbf{2) Critic and Advantage Estimation:} The centralized Critic $V_\phi(S_t)$ mirrors the shared per-user encoder (with mean-pooling across users before the scalar FP32 output head) to evaluate the aggregate network state. In the Proposed BNN, the Critic likewise uses a 1-bit hidden core ($32 \!\to\! 16\text{ [FP32]} \!\to\! 128\text{ [1-bit]} \!\to\! 64\text{ [1-bit]} \!\to\! \text{mean-pool} \!\to\! 1\text{ [FP32]}$), and is discarded during edge deployment. Given per-user rewards $r_{u,t}$, the discounted return $R_{u,t} = \sum_{k=0}^\infty \gamma^k r_{u,t+k}$ yields individual advantages $\delta_{u,t} = R_{u,t} - V_\phi(S_t)$. Normalizing advantages across the user batch stabilizes gradient scales and mitigates multi-agent credit assignment variance. The Critic minimizes the mean-squared error loss $\mathcal{L}_{\text{critic}} = \frac{1}{N} \sum_{u=1}^{N} (R_{u,t} - V_\phi(S_t))^2$, yielding the total training objective $\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{actor}} + 0.5\,\mathcal{L}_{\text{critic}}$.
-
-\textbf{3) Straight-Through Estimator (STE):} Gradients through the non-differentiable sign function are approximated as:
-\begin{equation}
-\frac{\partial A_b}{\partial A} = \mathbf{1}_{|A| \le 1}
-\end{equation}
-Real-valued latent weights are updated via Adam with independent actor and critic gradient clipping and clamped to $[-1, 1]$ after each step \cite{courbariaux2016binarized}, while projected 1-bit weights execute forward passes.
-
-\subsection{Algorithmic Enhancements for Stability}
-Training BNN agents in reinforcement learning environments is prone to instability due to vanishing gradients and quantization noise. To enhance robustness, we introduce two algorithmic improvements:
-
-\subsubsection{Entropy Regularization}
-Binary weight quantization often causes the policy to collapse into a deterministic, suboptimal state early in training. To counteract this, we augment the actor loss function with an explicit multi-user Shannon entropy term $H(\pi)$:
-
-\begin{align}
-H(\pi_\theta(S_t)) = - \frac{1}{N} \sum_{u=1}^N \sum_{m=0}^{M-1} &\pi_\theta(a_{u,t} = m \mid S_t) \nonumber \\
-&\times \ln \pi_\theta(a_{u,t} = m \mid S_t)
-\end{align}
-The composite actor objective is:
-\begin{align}
-\mathcal{L}_{\text{actor}} = - \frac{1}{N} \sum_{u=1}^N &\left( \ln \pi_\theta(a_{u,t} \mid S_t) \cdot \hat{\delta}_{u,t} \right) \nonumber \\
-&- \lambda H(\pi_\theta(S_t))
-\end{align}
-where $\lambda = 0.01$ provides exploration pressure that prevents saturation.
-
-\subsubsection{Dynamic Reward Scaling}
-Raw QoE values in streaming simulations exhibit high variance under heavy stalling. To eliminate reward--metric misalignment, each user's training reward is set directly to Eq.~(\ref{eq:qoe}) and scaled uniformly by a constant factor: $r_{u,t}^{\text{train}} = QoE_{u,t} / 10$, preserving the exact $1 : 4.3 : 1$ utility ratio while keeping A2C gradient updates compatible with the STE mechanism.
-
-\section{Simulation Setup \& Dataset}
-The simulation environment developed using Python reproduces the experimental conditions defined in the baseline study \cite{1}, ensuring fair comparison.
-
-\subsection{Network Topology \& Edge Resources}
-The simulation models a heterogeneous network (HetNet) consisting of:
-\begin{itemize}
-    \item \textbf{Macro Base Station (MBS):} A single MBS located at the center with a coverage radius of 500\,m.
-    \item \textbf{Small Base Stations (SBS):} Five SBSs distributed within the macro coverage, each with a radius of 200\,m.
-    \item \textbf{Edge Clients (ECs):} Users are distributed according to a Poisson Point Process with varying densities ($N \in \{5, \dots, 50\}$).
-    \item \textbf{MEC Capabilities:} The MEC server at the MBS is provisioned with a maximum processing capacity of $\Omega_s = 25$\,GHz. The computational complexity for transcoding is set to 5900 CPU cycles per byte.
-    \item \textbf{Caching:} The MEC cache stores intermediate resolutions, while low resolutions reside at the SBS.
-\end{itemize}
-
-\subsection{Video Streaming Model \& User Behavior}
-The video traffic and user behavior reflect real-world patterns:
-\begin{itemize}
-    \item \textbf{Content Library:} 10 videos of 10-minute duration segmented into 1.0\,s chunks.
-    \item \textbf{Bitrate Ladder:} Six levels: \{240p (300\,kbps), 360p (750\,kbps), 480p (1.2\,Mbps), 720p (1.85\,Mbps), 1080p (2.85\,Mbps), 1440p (4.3\,Mbps)\}.
-    \item \textbf{Popularity:} Zipf-like distribution $P_m = m^{-\zeta} / \sum_{k=1}^{K} k^{-\zeta}$ with skewness parameter $\zeta = 1.2$ ($K = 10$).
-    \item \textbf{Client Logic:} Each EC maintains a playback buffer with maximum capacity of 15\,s.
-\end{itemize}
-
-\subsection{Implementation Details \& Ablation Benchmark Configurations}
-We establish a 3-way ablation study to separate the effect of shared per-user weight downsizing from 1-bit binarization:
-\begin{enumerate}
-    \item \textbf{Baseline DNN \cite{1}:} Centralized actor [Global State ($32N$) $\to 400 \to 300 \to$ Actions ($6N$)], FP32 parameters ($1 \times 10^{-4}$ LR).
-    \item \textbf{FP32-Matched (Iso-Architecture Baseline):} Shared per-user architecture identical to the proposed BNN [Per-User State ($32$) $\to 16 \to 128 \to 64 \to$ Action ($6$)] in full FP32 precision, with a mean-pooled shared critic ($5 \times 10^{-4}$ LR).
-    \item \textbf{Proposed Hybrid BNN:} Shared per-user architecture [FP32 Input ($32 \to 16$) $\to 128$ (1-bit Bin) $\to 64$ (1-bit Bin) $\to$ FP32 Output ($6$)], with binary dot products scaled by $1/\sqrt{d_{\text{in}}}$ to preserve activation variance across stacked layers ($5 \times 10^{-4}$ LR).
-\end{enumerate}
-All models train for $250$ episodes of $T = 100$ chunks (100\,s windows drawn from the 2,000-step synthetic distance-based traces, $1$--$30$\,Mbps with Gaussian fading noise $\sigma = 2$\,Mbps and random-walk mobility $\mathcal{N}(0, 0.5^2)$\,m/step) under discount factor $\gamma = 0.99$, Adam optimization, and independent actor/critic gradient clipping at $0.5$. Evaluation runs deterministically across $5$ episodes of $T = 100$ chunks on a harsher $0.7\times$-scaled unseen test trace. To ensure statistical reliability, every configuration is evaluated across 5 independent random seeds ($\{42, 142, 242, 342, 442\}$), and reported metrics represent mean $\pm$ one standard deviation (with median/IQR and paired $t$-tests at $N=50$, $\text{df}=4$). We also benchmark two classical non-DRL heuristics at $N=50$ on the identical 5-seed test traces: Buffer-Based Adaptation (BBA, linear ramp over $[2, 12]$\,s) and FESTIVE \cite{bandwidth_est} (5-step harmonic-mean throughput with $0.85$ safety margin).
-
-\section{Simulation Results \& Ablation Analysis}
-
-\subsection{Performance Evaluation \& Hardware Energy Ablation}
-
-Table~\ref{tab:efficiency} and Fig.~\ref{fig:efficiency} present the 3-way ablation benchmarking \textit{deployable Actor} model size and estimated inference energy per step at the focal congestion scenario ($N=50$ users), using standard 45\,nm CMOS process figures \cite{horowitz2014computing} (FP32 MAC: 4.6\,pJ; 1-bit XNOR-Popcount: 0.1\,pJ). Because the centralized Critic is only needed during training and is discarded prior to edge deployment, Table~\ref{tab:efficiency} reports Actor-only inference metrics; energy for the shared per-user models accounts for executing the Actor across all $N=50$ users per control step. Note that these CMOS figures capture \textit{compute-only} arithmetic energy and exclude SRAM/DRAM access energy, FP32 bias/Softmax/$1/\sqrt{d}$ scaling, and activation binarization overhead.
+\section{Simulation Setup \& Fair Evaluation Protocol}
 
 \begin{table}[htbp]
-\caption{Model Complexity and Hardware Efficiency Ablation ($N=50$ Users)}
+\caption{Simulation, Network, Caching, and PPO Hyperparameters}
 \begin{center}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{lccc}
+\begin{tabular}{ll}
 \toprule
-\textbf{Metric} & \textbf{Baseline DNN \cite{1}} & \textbf{FP32-Matched} & \textbf{Proposed BNN} \\
+\textbf{Category} & \textbf{Parameter Values} \\
 \midrule
-Topology (Policy) & $400 \times 300$ (Cent.) & $16 \!\to\! 128 \!\to\! 64$ (Shared) & $16 \!\to\! 128 \!\to\! 64$ (Shared) \\
-Hidden Precision & 32-bit Float & 32-bit Float & \textbf{1-bit Binary (2 layers)} \\
-Total Params & $851,000$ & $11,350$ & $11,350$ ($10,240$ 1-bit) \\
-Deployable Size & $3,324.2$\,KB & $44.3$\,KB & \textbf{5.6\,KB} \\
-Memory Reduction & $1.0\times$ (Ref) & $75.0\times$ & \textbf{595.1$\times$ (99.8\%)} \\
-Est. Energy / Step & $3.910\,\mu$J & $2.561\,\mu$J & \textbf{0.257\,$\mu$J} \\
-Energy Reduction & $1.0\times$ (Ref) & $1.53\times$ & \textbf{15.2$\times$ (93.4\%)} \\
+Cell \& PHY & 1 MBS (500\,m, 10\,MHz, 43\,dBm); 5 SBS (200\,m, 5\,MHz, 30\,dBm) \\
+Channel & 3GPP UMa/UMi PL; AR(1) shadow (6\,dB, $\rho=0.85$), Rayleigh ($\rho=0.85$) \\
+Noise / Interf. & $-174$\,dBm/Hz + 7\,dB NF; $-88$\,dBm external interf.; max 6\,bps/Hz \\
+Video / Zipf & $K=10$, $\zeta=1.2$, $\tau=1.0$\,s, $B_0=2$\,s, $B_{\max}=15$\,s, 240p--1440p \\
+Edge / MEC / BH & SBS top-5 (240p--360p); MEC top-6 (480p--720p), top-3 (1080p) \\
+                & $\Omega_s=25$\,GHz, 5,900\,cyc/B; $B_{\mathrm{bh}}=20$\,Mbps, RTT 80\,ms \\
+PPO+GAE & 600 eps $\times$ 100 steps (4,800 updates); $\gamma=0.99$, $\lambda_{\mathrm{GAE}}=0.95$, $\epsilon=0.2$ \\
+LR (Tuned) & $\{5\!\times\!10^{-4}\}$ (Cent.\ FP32, FP32-M); $\{1\!\times\!10^{-3}\}$ (INT8-M, BNN) \\
+Evaluation & 10 disjoint seeds ($\{1,\dots,10\}$); fresh unseen test maps; 5 eps $\times$ 100 steps \\
 \bottomrule
+\end{tabular}%
+}
+\label{tab:params}
+\end{center}
+\end{table}
+
+Table~\ref{tab:params} summarizes the full experimental setup. Three methodological safeguards govern every comparison:
+\begin{enumerate}
+    \item \textbf{Sanity-Checked Non-Trivial Environment:} Prior to DRL training, we verified across all $N \in \{5,10,15,25,50\}$ that $\mathrm{Oracle} > \mathrm{BBA},\mathrm{FESTIVE} > \mathrm{Always\text{-}240p} > \mathrm{Random}$, and that all four delivery tiers activate with non-zero transcoding and cloud delays.
+    \item \textbf{Equal Learning-Rate Tuning:} Rather than using arbitrary per-model rates, all four DRL architectures were tuned identically over $\{1\!\times\!10^{-4}, 3\!\times\!10^{-4}, 5\!\times\!10^{-4}, 1\!\times\!10^{-3}\}$ on separate validation topologies ($N=25,50$; 400 eps). Both FP32 models peaked at $5\!\times\!10^{-4}$, whereas INT8-Matched and Proposed BNN peaked at $1\!\times\!10^{-3}$.
+    \item \textbf{Unseen Topologies \& Pre-Specified Statistics:} For each of 10 independent seeds ($\{1,\dots,10\}$) and each $N$, \textit{completely separate} training and unseen test HetNet topologies, user positions, Zipf assignments, and fading traces are generated. All four DRL models plus four reference policies \textbf{Always-240p}, \textbf{BBA} (linear ramp over $[2,12]$\,s), \textbf{FESTIVE}~\cite{bandwidth_est} (5-step harmonic mean, $0.85$ safety factor), and a 1-step \textbf{Myopic Oracle} are evaluated on identical test windows. We report mean $\pm$ sample SD ($\mathrm{ddof}=1$), exact two-sided paired $t$-tests ($\mathrm{df}=9$) with 95\% CIs, and a \textit{pre-specified} one-sided non-inferiority test at margin $\Delta_{\mathrm{NI}} = 0.25$\,QoE units. Note that \textbf{Centralized FP32} borrows only the $400 \times 300$ hidden widths from~\cite{1} within our unified PPO+GAE trainer.
+\end{enumerate}
+
+\section{Results \& Ablation Analysis}
+
+\subsection{Edge Footprint, Energy, and Native C Inference Latency}
+Table~\ref{tab:efficiency} and Fig.~\ref{fig:efficiency} present the four-way deployable Actor ablation at $N=50$ users. Compute-only arithmetic energy uses Horowitz's 45\,nm CMOS process figures~\cite{horowitz2014computing}: FP32 MAC = 4.6\,pJ, INT8 MAC = 0.3\,pJ (0.2\,pJ mult + 0.1\,pJ int32 add), and 1-bit XNOR-Popcount = 0.1\,pJ, excluding SRAM/DRAM access, FP32 biases/Softmax/$1/\sqrt{d}$ scaling, and activation binarization overhead. To complement theoretical energy estimates, we implemented all four Actors in single-threaded C99 (\texttt{gcc -O3 -march=native} on an Intel Core i9-14900HX, 5 trials $\times$ 20,000 steps; 2,000 steps for Centralized FP32). Our bit-packed \texttt{uint64\_t} XNOR-Popcount BNN kernel matches PyTorch's \texttt{BNNActorCritic} logits to $\max|\Delta| = 3.73 \times 10^{-9}$.
+
+\begin{table}[htbp]
+\caption{Deployable Actor Efficiency \& Measured C Latency ($N=50$ Users)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Params} & \textbf{Size (KB)} & \textbf{Energy ($\mu$J)} & \textbf{C Latency ($\mu$s/step)} \\
+\midrule
+Centralized FP32 & $851{,}000$ & $3{,}324.2$ ($1.0\times$) & $3.910$ ($1.0\times$) & $303.0 \pm 10.4$ ($1.0\times$) \\
+FP32-Matched & $11{,}350$ & $44.3$ ($75.0\times$) & $2.561$ ($1.5\times$) & $113.5 \pm 1.7$ ($2.7\times$) \\
+INT8-Matched & $11{,}350^*$ & $14.3^\dagger$ ($231.9\times$) & $0.360$ ($10.9\times$) & $44.8 \pm 3.1$ ($6.8\times$) \\
+\textbf{Proposed BNN} & $11{,}350^*$ & \textbf{5.6} (\textbf{595.1$\times$}) & \textbf{0.257} (\textbf{15.2$\times$}) & \textbf{19.2 $\pm$ 0.4} (\textbf{15.8$\times$}) \\
+\bottomrule
+\multicolumn{5}{l}{\scriptsize $^*$10,240 quantized hidden weights (8-bit or 1-bit) + 1,110 FP32 parameters. $^\dagger$15.1\,KB in C incl.\ 192 FP32 scales.}
 \end{tabular}%
 }
 \label{tab:efficiency}
@@ -229,135 +185,147 @@ Energy Reduction & $1.0\times$ (Ref) & $1.53\times$ & \textbf{15.2$\times$ (93.4
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.82\linewidth]{figures/fig_model_efficiency.png}
-    \caption{Hardware Efficiency Ablation at $N=50$ users: Deployable edge memory footprint on a log scale (left) and estimated 45\,nm CMOS inference energy per control step (right).}
+    \includegraphics[width=0.95\linewidth]{fig_model_efficiency.png}
+    \caption{Four-way Actor efficiency ablation at $N=50$ users: deployable edge memory footprint (log scale, left) and compute-only 45\,nm CMOS arithmetic energy per control step (right).}
     \label{fig:efficiency}
 \end{figure}
 
-The ablation cleanly separates the two sources of efficiency. First, switching from a centralized $400 \times 300$ actor to a shared per-user $16 \to 128 \to 64$ architecture shrinks model memory by $75.0\times$ ($3,324.2$\,KB to $44.3$\,KB) and lowers per-step inference energy by $1.53\times$ ($3.910\,\mu$J to $2.561\,\mu$J) while keeping parameter count constant as $N$ grows. Second, binarizing the two hidden layers ($10,240$ of $11,350$ parameters) yields an additional \textbf{7.9$\times$ memory reduction (87.4\%)} from $44.3$\,KB down to \textbf{5.6\,KB} and a \textbf{10.0$\times$ energy reduction (90.0\%)} from $2.561\,\mu$J down to \textbf{0.257\,$\mu$J} purely from 1-bit quantization. Combined, the proposed framework achieves a \textbf{99.8\% (595.1$\times$) memory reduction} and a \textbf{15.2$\times$ (93.4\%) energy reduction} relative to the Baseline DNN.
+Separating architectural downsizing from quantization reveals: (i) shared per-user weight sharing alone yields $75.0\times$ smaller memory ($3{,}324.2\!\to\!44.3$\,KB), $1.53\times$ lower arithmetic energy, and $2.67\times$ lower C latency; (ii) \textbf{pure 1-bit binarization} over the identical FP32-Matched topology adds a further \textbf{$7.9\times$ memory reduction (87.4\%)}, \textbf{$10.0\times$ compute-energy reduction (90.0\%)}, and \textbf{$5.91\times$ measured C speedup} ($113.5\!\to\!19.2\,\mu$s/step, i.e., $0.38\,\mu$s/user). Relative to INT8-Matched, the BNN is $2.6\times$ smaller in weight memory ($2.7\times$ in C struct size), $1.40\times$ lower in compute energy, and \textbf{$2.33\times$ faster} in wall-clock C latency ($44.8\!\to\!19.2\,\mu$s/step). The entire packed BNN Actor occupies exactly 5,720 bytes comfortably inside typical 32--64\,KB L1 data caches.
 
-\subsection{Scalability and Robustness}
-We evaluated the agents under increasing network loads (from 5 to 50 concurrent users) across 5 independent seeds to assess robustness. Shaded regions denote $\pm 1$ standard deviation.
+\subsection{Scalability and Unseen-Topology Net QoE (10 Seeds)}
+Table~\ref{tab:all_n_qoe} and Fig.~\ref{fig:qoe_scale} report unseen-topology Net QoE across all 8 methods and 5 user densities.
 
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.68\linewidth]{figures/final_scalability_rebuf.png}
-    \caption{Impact of network load on rebuffering duration (mean $\pm$ std, 5 seeds; lower band clipped at 0).}
-    \label{fig:rebuf_scale}
-\end{figure}
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.68\linewidth]{figures/final_scalability_stability.png}
-    \caption{Visual stability: bitrate switches per step (mean $\pm$ std, 5 seeds; lower band clipped at 0).}
-    \label{fig:stability_scale}
-\end{figure}
-
-\begin{figure}[htbp]
-    \centering
-    \includegraphics[width=0.68\linewidth]{figures/final_scalability_bitrate.png}
-    \caption{Average requested bitrate (kbps, mean $\pm$ std, 5 seeds; lower band clipped at 0).}
-    \label{fig:avg_bitrate_scale}
-\end{figure}
-
-Under severe congestion ($N=50$, Fig.~\ref{fig:rebuf_scale}), the Baseline DNN accumulates $22,620.3 \pm 1,621.7$\,s of rebuffering stalls, the FP32-Matched model incurs $21,209.9 \pm 14,650.1$\,s, and the Proposed BNN achieves \textbf{$21,510.5 \pm 6,550.2$\,s}---a \textbf{4.9\% reduction} relative to the Baseline DNN ($3/5$ seeds) and statistically indistinguishable from FP32-Matched (paired $t = -0.05$) with \textbf{$2.2\times$ lower cross-seed variance}. The BNN also achieves the lowest mean rebuffering among all DRL models at $N=5$ ($159.0$\,s) and $N=25$ ($3,836.0$\,s vs.\ $4,497.4$\,s DNN and $4,518.7$\,s FP32-Matched).
-
-Regarding visual stability (Fig.~\ref{fig:stability_scale}) and average requested bitrate (Fig.~\ref{fig:avg_bitrate_scale}), aligning the training reward to Eq.~(\ref{eq:qoe}) keeps switching near zero for all models up to $N=15$. At $N=50$, the Baseline DNN ($0.068 \pm 0.067$ switches/step, $1,568.1 \pm 127.3$\,kbps) and FP32-Matched ($0.004 \pm 0.008$ switches/step, $1,476.7 \pm 789.1$\,kbps) hold stiffer policies, whereas the Proposed BNN adapts more dynamically ($0.565 \pm 0.437$ switches/step, $1,496.4 \pm 334.4$\,kbps), incurring a modest switching penalty ($-0.329$ QoE units) that remains small compared to its rebuffering penalty ($-18.50$ units).
-
-\subsection{Comprehensive QoE Decomposition and Visual Quality}
-We evaluate overall Net QoE (Eq.~\ref{eq:qoe}) and its component decomposition in Fig.~\ref{fig:qoe_scale} and Fig.~\ref{fig:qoe_breakdown}.
+\begin{table}[htbp]
+\caption{Unseen-Map Net QoE Across User Loads (10 Seeds, Mean $\pm$ Sample SD)}
+\begin{center}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{rcccccccc}
+\toprule
+\textbf{$N$} & \textbf{Cent.\ FP32} & \textbf{FP32-M} & \textbf{INT8-M} & \textbf{Prop.\ BNN} & \textbf{Always-240p} & \textbf{BBA} & \textbf{FESTIVE} & \textbf{Oracle} \\
+\midrule
+5  & $+2.14\pm0.93$ & $+2.44\pm0.38$ & $+2.46\pm0.64$ & $+2.36\pm0.36$ & $+0.30\pm0.00$ & $+2.58\pm0.26$ & $+2.39\pm0.24$ & $+2.93\pm0.36$ \\
+10 & $+1.35\pm0.59$ & $+2.23\pm0.18$ & $+2.24\pm0.15$ & $\mathbf{+2.21\pm0.16}$ & $+0.29\pm0.01$ & $+1.92\pm0.08$ & $+1.99\pm0.10$ & $+2.50\pm0.08$ \\
+15 & $+1.22\pm0.82$ & $+2.21\pm0.29$ & $+2.22\pm0.25$ & $\mathbf{+2.15\pm0.32}$ & $+0.30\pm0.00$ & $+1.81\pm0.13$ & $+1.91\pm0.21$ & $+2.33\pm0.15$ \\
+25 & $+0.99\pm0.75$ & $+2.05\pm0.37$ & $+2.14\pm0.32$ & $\mathbf{+1.97\pm0.34}$ & $+0.30\pm0.00$ & $+1.72\pm0.13$ & $+1.77\pm0.28$ & $+2.24\pm0.14$ \\
+50 & $+0.48\pm0.53$ & $+1.43\pm0.33$ & $\mathbf{+1.79\pm0.24}$ & $\mathbf{+1.54\pm0.09}$ & $+0.30\pm0.00$ & $+1.52\pm0.13$ & $+1.23\pm0.25$ & $+1.83\pm0.10$ \\
+\bottomrule
+\end{tabular}%
+}
+\label{tab:all_n_qoe}
+\end{center}
+\end{table}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.68\linewidth]{figures/final_scalability_qoe.png}
-    \caption{Overall Net QoE satisfaction across network densities (mean $\pm$ std, 5 seeds).}
+    \includegraphics[width=0.95\linewidth]{final_scalability_qoe.png}
+    \caption{Mean per-step Net QoE on unseen topologies across $N=5$--$50$ users (10 seeds; shaded bands show $\pm 1$ sample SD for the four DRL models).}
     \label{fig:qoe_scale}
 \end{figure}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.76\linewidth]{figures/final_qoe_breakdown.png}
-    \caption{QoE component decomposition at peak congestion ($N=50$, mean $\pm$ std, 5 seeds; non-negative component bars clipped at 0).}
-    \label{fig:qoe_breakdown}
+    \includegraphics[width=0.95\linewidth]{final_scalability_rebuf.png}
+    \caption{Total rebuffering duration per 100\,s episode across user loads (10 seeds, $\pm 1$ sample SD clipped at 0).}
+    \label{fig:rebuf_scale}
 \end{figure}
 
-As shown in Fig.~\ref{fig:qoe_scale}, the Proposed BNN leads all DRL models at $N=5$ ($+1.43$ vs.\ $+1.42$ DNN, $+0.98$ FP32-Matched) and $N=25$ ($-6.13$ vs.\ $-7.20$ DNN, $-7.34$ FP32-Matched), while remaining competitive at $N=10$ and $N=15$. At peak load ($N=50$), the Baseline DNN attains $-19.23 \pm 1.36$, FP32-Matched attains $-17.97 \pm 12.61$, and the Proposed BNN achieves \textbf{$-18.54 \pm 5.59$}---beating the Baseline DNN by $+0.69$ QoE units ($3/5$ seeds, paired $t = 0.26$) and matching FP32-Matched (paired $t = -0.11$) with \textbf{$2.3\times$ tighter cross-seed standard deviation}.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{final_scalability_stability.png}
+    \caption{True bitrate switch rate (fraction of steps where $a_{u,t}\neq a_{u,t-1}$) across user loads (10 seeds, $\pm 1$ sample SD clipped at 0).}
+    \label{fig:stability_scale}
+\end{figure}
 
-Fig.~\ref{fig:qoe_breakdown} quantifies the trade-off at $N=50$: because aggregate radio capacity is saturated ($\approx 286$\,kbps/user, slightly below the 240p rung of 300\,kbps), all three models realize identical per-user throughput utility ($+0.286 \pm 0.010$ QoE units). The Baseline DNN incurs a $-19.45 \pm 1.39$ rebuffering penalty ($-0.063 \pm 0.056$ switch penalty), FP32-Matched incurs $-18.24 \pm 12.60$ ($-0.012 \pm 0.008$ switch penalty), and the Proposed BNN incurs $-18.50 \pm 5.63$ ($-0.329 \pm 0.228$ switch penalty).
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{final_scalability_bitrate.png}
+    \caption{Average played bitrate (kbps) across user loads (10 seeds, $\pm 1$ sample SD clipped at 0).}
+    \label{fig:avg_bitrate_scale}
+\end{figure}
+
+Three clear regimes emerge across Figs.~\ref{fig:qoe_scale}--\ref{fig:avg_bitrate_scale}:
+\begin{itemize}
+    \item \textbf{Shared vs.\ Centralized Generalization:} Centralized FP32 reaches $+1.446 \pm 0.134$ in training at $N=50$ yet collapses to $+0.480 \pm 0.527$ on unseen test maps (1,800.1\,s rebuffering), demonstrating severe overfitting of its 851k-parameter position-dependent MLP. Every shared per-user model generalizes strongly, with Proposed BNN beating Centralized FP32 in 10/10 seeds ($+1.057$, $p = 6.5\times10^{-5}$).
+    \item \textbf{Cache-Aware DRL vs.\ Classical ABR:} Under moderate-to-high load ($N=10,15,25$), Proposed BNN significantly outperforms \textbf{BBA} by $+0.295$ ($p=0.0002$, 9/10 wins), $+0.347$ ($p=0.0008$, 9/10 wins), and $+0.253$ ($p=0.0059$, 8/10 wins), and outperforms \textbf{FESTIVE} at $N=10,15,50$ ($p\le 0.0118$). At $N=5$, where 600 episodes yield 10$\times$ fewer per-user transitions than $N=50$, BBA leads slightly ($+2.583$ vs.\ $+2.359$, $p=0.034$).
+    \item \textbf{Visual Stability:} At $N=50$, Proposed BNN achieves a true switch rate of $0.040$ matching Oracle ($0.039$) and cutting switches by $8.0\times$ vs.\ BBA ($0.318$, $p=3.4\times10^{-9}$) and $3.7\times$ vs.\ FESTIVE ($0.148$, $p=5.0\times10^{-9}$).
+\end{itemize}
+
+\subsection{Peak-Congestion QoE Decomposition \& Paired Statistics}
+Table~\ref{tab:paired_n50} and Fig.~\ref{fig:qoe_breakdown} present exact paired hypothesis tests and QoE component decomposition at $N=50$ (mean link rate $\approx 3.4$\,Mbps/user).
 
 \begin{table}[htbp]
-\caption{Peak-Congestion Comparison and Classical Baselines ($N=50$, 5 Seeds)}
+\caption{Exact Paired $t$-Tests on Net QoE at $N=50$ ($\mathrm{df}=9$, $\Delta_{\mathrm{NI}}=0.25$)}
 \begin{center}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
-\textbf{Method} & \textbf{Rebuf.\ (s)} & \textbf{Switches/Step} & \textbf{Net QoE} & \textbf{Cloud (\%)} & \textbf{Overest.\ (kbps)} \\
+\textbf{Comparison} & \textbf{Mean Diff} & \textbf{95\% CI} & \textbf{Two-Sided $p$} & \textbf{Wins} & \textbf{NI $p$ (Pass?)} \\
 \midrule
-Baseline DNN \cite{1} & $22,620.3 \pm 1,621.7$ & $0.068 \pm 0.067$ & $-19.23 \pm 1.36$ & $22.8 \pm 3.3$ & $1,282.0 \pm 120.3$ \\
-FP32-Matched & $21,209.9 \pm 14,650.1$ & $0.004 \pm 0.008$ & $-17.97 \pm 12.61$ & $19.8 \pm 39.6$ & $1,190.6 \pm 791.8$ \\
-\textbf{Proposed BNN} & $21,510.5 \pm 6,550.2$ & $0.565 \pm 0.437$ & $-18.54 \pm 5.59$ & $\mathbf{5.8 \pm 11.6}$ & $1,210.7 \pm 340.2$ \\
-\midrule
-BBA (Non-DRL) & $250.8 \pm 139.0$ & $0.000 \pm 0.000$ & $+0.07 \pm 0.13$ & $0.0 \pm 0.0$ & $19.6 \pm 5.4$ \\
-FESTIVE \cite{bandwidth_est} & $250.8 \pm 139.0$ & $0.000 \pm 0.000$ & $+0.07 \pm 0.13$ & $0.0 \pm 0.0$ & $19.6 \pm 5.4$ \\
+BNN vs.\ FP32-Matched & $+0.108$ & $[-0.093, +0.310]$ & $0.255$ & 4/10 & $\mathbf{0.0015}$ (Yes) \\
+BNN vs.\ INT8-Matched & $-0.248$ & $[-0.390, -0.107]$ & $\mathbf{0.0032}$ & 0/10 & $0.490$ (No) \\
+BNN vs.\ Cent.\ FP32  & $+1.057$ & $[+0.714, +1.400]$ & $\mathbf{6.5\!\times\!10^{-5}}$ & 10/10 & $<10^{-4}$ (Yes) \\
+BNN vs.\ BBA          & $+0.013$ & $[-0.105, +0.132]$ & $0.802$ & 4/10 & $\mathbf{0.0004}$ (Yes) \\
+BNN vs.\ FESTIVE      & $+0.305$ & $[+0.086, +0.524]$ & $\mathbf{0.0118}$ & 8/10 & $\mathbf{0.0001}$ (Yes) \\
+INT8 vs.\ FP32-Matched & $+0.357$ & $[+0.129, +0.585]$ & $\mathbf{0.0063}$ & 9/10 & $\mathbf{0.0001}$ (Yes) \\
 \bottomrule
 \end{tabular}%
 }
-\label{tab:n50_comparison}
+\label{tab:paired_n50}
 \end{center}
 \end{table}
 
-Table~\ref{tab:n50_comparison} places the DRL results alongside non-DRL heuristics at $N=50$. Because mean delivered throughput is $\approx 286$\,kbps/user (below the 300\,kbps 240p rung), both BBA and FESTIVE lock deterministically onto 240p (100\% Edge, $+0.07 \pm 0.13$ Net QoE), establishing an empirical saturation floor. All three DRL policies remain above 240p after 250 episodes (median Net QoE $-18.23$ [IQR $-24.33$ to $-16.12$] for BNN, $-19.36$ [IQR $-19.40$ to $-18.54$] for DNN, and $-13.49$ [IQR $-22.15$ to $-7.14$] for FP32-Matched), reflecting the challenge of learning extreme downward collapse under scarce per-user radio capacity and entropy regularization ($\lambda = 0.01$). Crucially, the Proposed BNN beats the Baseline DNN in \textbf{3 of 5 seeds} on both rebuffering and Net QoE (median $21,070.7$\,s vs.\ $22,790.2$\,s), while preserving iso-architecture FP32 performance at $7.9\times$ smaller memory and $10.0\times$ lower compute energy.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\linewidth]{final_qoe_breakdown.png}
+    \caption{QoE component decomposition at peak load ($N=50$, 10 seeds; mean $\pm$ sample SD, non-negative component bars clipped at 0).}
+    \label{fig:qoe_breakdown}
+\end{figure}
 
-\subsection{Analysis of Bitrate Accuracy and Resource Utilization}
-To understand the mechanism behind the DNN's failure under load, we analyzed bitrate selection error and content source distribution for the 50-user scenario.
+Crucially, \textbf{Proposed BNN passes the pre-specified non-inferiority test against FP32-Matched at $N=10, 15, 25,$ and $50$} (95\% CI lower bound $> -0.25$ at all four loads; $N=10$: $[-0.072,+0.047]$, $N=15$: $[-0.111,+0.007]$, $N=25$: $[-0.116,-0.029]$, $N=50$: $[-0.093,+0.310]$), and yields $3.8\times$ lower cross-seed SD at $N=50$ ($\pm 0.087$ vs.\ $\pm 0.332$). At $N=5$, its CI slightly touches the boundary ($[-0.277,+0.122]$, $p_{\mathrm{NI}}=0.041$). Equally important, \textbf{INT8-Matched achieves the highest peak-load QoE ($+1.785 \pm 0.240$)}, approaching the 1-step Oracle ($+1.827$) and significantly beating both FP32-Matched ($p=0.0063$) and Proposed BNN ($p=0.0032$; BNN fails non-inferiority vs.\ INT8 at $N=50$). Rather than claiming a single universal winner, the ablation reveals a clean \textbf{edge Pareto frontier}: INT8-Matched maximizes peak-load QoE within 15.1\,KB / 44.8\,$\mu$s, whereas Proposed BNN minimizes footprint (5.6\,KB), energy (0.257\,$\mu$J), latency (19.2\,$\mu$s), and cross-seed variance ($\pm 0.087$) while matching FP32-Matched and BBA.
 
-We separately quantify bitrate overestimation and underestimation against allocated radio capacity in Fig.~\ref{fig:over_under}, alongside training RMSE in Fig.~\ref{fig:rms_error}.
+\subsection{Bitrate Bias, True RMSE, and Delivery-Tier Utilization}
+Figs.~\ref{fig:over_under}--\ref{fig:source} examine adaptation accuracy and genuine multi-tier cache utilization at $N=50$.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.68\linewidth]{figures/fig_over_under_estimation.png}
-    \caption{Bitrate adaptation bias: mean overestimation vs.\ underestimation against allocated radio capacity at $N=50$ users (mean $\pm$ std, 5 seeds; lower error bars clipped at 0).}
+    \includegraphics[width=0.95\linewidth]{fig_over_under_estimation.png}
+    \caption{Mean bitrate overestimation vs.\ underestimation relative to allocated per-user link rate at $N=50$ (10 seeds, $\pm 1$ sample SD clipped at 0).}
     \label{fig:over_under}
 \end{figure}
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.68\linewidth]{figures/fig_rms_error.png}
-    \caption{Root Mean Square (RMS) of bitrate tracking error at $N=50$ users (30-episode rolling mean $\pm$ std, 5 seeds; lower band clipped at 0).}
+    \includegraphics[width=0.95\linewidth]{fig_rms_error.png}
+    \caption{True per-user, per-step bitrate tracking RMSE during training at $N=50$ (30-episode rolling mean $\pm$ sample SD, 10 seeds).}
     \label{fig:rms_error}
 \end{figure}
 
-As shown in Fig.~\ref{fig:over_under}, the Baseline DNN overestimates allocated channel capacity by $1,282.0 \pm 120.3$\,kbps, FP32-Matched averages $1,190.6 \pm 791.8$\,kbps, and the Proposed BNN achieves $1,210.7 \pm 340.2$\,kbps (\textbf{5.6\% lower} than DNN, with \textbf{$2.3\times$ lower variance} than FP32-Matched). Across the full 250-episode training curve (Fig.~\ref{fig:rms_error}), the Proposed BNN maintains the lowest tracking RMSE ($\approx 1,430 \to 1,187$\,kbps vs.\ $\approx 1,450$\,kbps flat DNN and $\approx 1,530 \to 1,285$\,kbps FP32-Matched).
-
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.58\linewidth]{figures/fig_streaming_source.png}
-    \caption{Evaluated content retrieval sources (Edge, MEC, and Cloud) among Baseline DNN, FP32-Matched, and Proposed BNN at $N=50$ users (mean $\pm$ std, 5 seeds; lower error bars clipped at 0).}
+    \includegraphics[width=0.95\linewidth]{fig_streaming_source.png}
+    \caption{Genuine content delivery-tier distribution at $N=50$ across Edge (Tier~2 SBS), MEC Cache (Tier~3 hit), MEC Transcode (Tier~3 CPU), and Cloud Origin (Tier~4 backhaul) (10 seeds, $\pm 1$ sample SD clipped at 0).}
     \label{fig:source}
 \end{figure}
 
-This overestimation directly impacts network resource efficiency, as detailed in Fig.~\ref{fig:source}. The Baseline DNN retrieves $39.6 \pm 8.9\%$ from Edge, $37.5 \pm 6.9\%$ from MEC, and \textbf{$22.8 \pm 3.3\%$ from the Cloud}. The FP32-Matched model shows highly bimodal seed behavior ($40.0 \pm 49.0\%$ Edge, $40.2 \pm 48.8\%$ MEC, \textbf{$19.8 \pm 39.6\%$ Cloud}).
+Because the 32-dim state exposes cache-tier availability, all three shared DRL models concentrate $>83\%$ of requests on local Edge/MEC direct cache hits (\texttt{Proposed BNN}: $5.4\%$ Edge, $83.3\%$ MEC Cache, $1.1\%$ MEC Transcode, $10.2\%$ Cloud), whereas cache-blind BBA routes $16.4\%$ to Cloud and $9.2\%$ to MEC Transcode. Consequently, Proposed BNN reduces \textbf{Cloud offloading by 37.8\%} ($10.2\%$ vs.\ $16.4\%$, $p=1.9\times10^{-8}$, 10/10 wins), \textbf{Cloud backhaul delay by 54.0\%} ($424$ vs.\ $921$\,ms), and \textbf{MEC transcoding delay by 84.4\%} ($26$ vs.\ $167$\,ms) relative to BBA. Compared directly against FP32-Matched ($10.6\%$ Cloud, 426\,ms), BNN exhibits statistically indistinguishable tier usage ($p=0.343$).
 
-In contrast, the Proposed BNN consistently routes traffic through local cache tiers under peak congestion ($N=50$): it serves $22.8 \pm 21.3\%$ from Edge (Tier 2) and \textbf{$71.4 \pm 18.0\%$ directly from the local MEC (Tier 3)}, driving Cloud (Tier 4) backhaul offloading down to \textbf{$5.8 \pm 11.6\%$} (median \textbf{0.0\%})---\textbf{74.6\% less Cloud traffic} than Baseline DNN ($4/5$ seeds, paired $t = 2.75$) and \textbf{70.7\% less} than FP32-Matched, computed from unrounded 5-seed means.
-
-\subsection{Learning Stability and Reward Convergence}
-Finally, Fig. \ref{fig:convergence} shows the aggregate learning curves directly in Eq.~(\ref{eq:qoe}) units: \textbf{episodic Net QoE per user} ($\sum_{t=1}^{100} QoE_{u,t}$) evaluated on the $1.0\times$ training trace under stochastic exploration (explaining its scale relative to Table~\ref{tab:n50_comparison}'s per-step deterministic $0.7\times$ test evaluation).
+\subsection{Training Convergence}
+Fig.~\ref{fig:convergence} plots mean per-step Net QoE per user across all 600 training episodes at $N=50$. All four models plateau cleanly by episode 450--600 (last-100 training means: INT8-Matched $+1.706\pm0.218$, Proposed BNN $+1.485\pm0.084$, Centralized FP32 $+1.446\pm0.134$, FP32-Matched $+1.395\pm0.304$). The stark gap between Centralized FP32's training QoE ($+1.446$) and unseen-map test QoE ($+0.480$) confirms its overfitting, whereas all three shared policies preserve their training performance on completely unseen cell topologies.
 
 \begin{figure}[htbp]
     \centering
-    \includegraphics[width=0.58\linewidth]{figures/fig_convergence.png}
-    \caption{Training convergence under high load ($N=50$, 20-episode rolling mean $\pm$ std of episodic Net QoE per user, 5 seeds).}
+    \includegraphics[width=0.95\linewidth]{fig_convergence.png}
+    \caption{PPO+GAE training convergence at $N=50$ (20-episode rolling mean $\pm$ sample SD of mean per-step Net QoE per user, 10 seeds).}
     \label{fig:convergence}
 \end{figure}
 
-Under heavy congestion ($N=50$, Fig.~\ref{fig:convergence}), the Baseline DNN stagnates at a mean final episodic Net QoE (last 20 episodes) of $-1,646.5 \pm 72.1$, while FP32-Matched reaches $-1,451.1 \pm 163.5$. In contrast, the Proposed BNN learns fastest and achieves the highest converged episodic Net QoE of \textbf{$-1,333.3 \pm 142.8$}, outperforming the Baseline DNN in \textbf{all 5 of 5 seeds} (mean gain $+313.2$, paired $t = 5.61$) and FP32-Matched in $3/5$ seeds.
-
 \section{Limitations and Practical Roadmap}
-We acknowledge that this evaluation was conducted within an OFDMA-based simulation environment. Under extreme oversubscription ($N=50$, $\approx 286$\,kbps/user), entropy-regularized DRL policies still leave a gap to the deterministic 240p floor achieved by BBA/FESTIVE; future work will explore entropy-annealing schedules, longer curricula, and real 5G network traces. In ongoing work, we are porting the trained 1-bit weights to physical ARM Cortex-A edge SBCs (Raspberry Pi 5 and Jetson Orin) utilizing bit-packed SIMD NEON intrinsics \cite{bannink2021larq} to measure wall-clock latency, bus contention, and battery drain under commercial video player testbeds.
+While this study incorporates 3GPP propagation, correlated fading, Zipf caching, shared transcoding, finite backhaul, unseen test maps, and native C latency timing, several limitations remain. First, our traces are synthetic rather than captured commercial 5G drive tests; validating on public 5G/LTE datasets is an important next step. Second, the C latency microbenchmark was executed on an x86-64 host (\texttt{i9-14900HX}), not a physical ARM Cortex-A SBC or microcontroller; our portable C99 kernel (\texttt{benchmarks/bench\_edge\_latency.c}) is ready for Raspberry Pi/ARM NEON evaluation to measure real edge power and bus effects. Third, because INT8 and BNN selected the top learning rate ($10^{-3}$) of our equal grid, exploring wider LR ranges and extended training at $N=5$ may further tighten low-load bounds.
 
 \section{Conclusion}
-In this paper, we presented RL-Edge-DASH, an edge video streaming framework powered by a shared per-user Hybrid BNN Advantage Actor-Critic agent. Through a 3-way iso-architecture ablation study at $N=50$ users, we demonstrated a 99.8\% reduction in deployable Actor memory ($7.9\times$ purely from 1-bit binarization) and a $15.2\times$ reduction in estimated compute-only inference energy per step ($10.0\times$ purely from binarization). Across 5 independent seeds and 250 Eq.~(\ref{eq:qoe})-aligned training episodes, the Proposed BNN matches iso-architecture FP32-Matched test QoE ($-18.54 \pm 5.59$ vs.\ $-17.97 \pm 12.61$) with $2.3\times$ lower variance, cuts cloud backhaul offloading by 74.6\% vs.\ the Baseline DNN (5.8\% vs.\ 22.8\%, median 0.0\%), wins 5/5 seeds in training convergence (paired $t = 5.61$), and improves mean test Net QoE ($+0.69$ units) and rebuffering ($-4.9\%$) over the Baseline DNN, while transparently trading a higher switching rate ($0.57$ vs.\ $0.07$ switches/step) for substantially lighter edge deployment.
+We presented RL-Edge-DASH, a shared per-user Hybrid BNN-PPO controller for MEC-assisted DASH streaming, and evaluated it via a rigorous four-way iso-architecture ablation across 10 independent seeds and unseen HetNet topologies. At peak load ($N=50$), pure 1-bit binarization reduces deployable Actor memory by $7.9\times$ (to 5.6\,KB, fitting inside L1 cache), compute-only 45\,nm CMOS energy by $10.0\times$ (to 0.257\,$\mu$J/step), and measured native C wall-clock latency by $5.9\times$ (to 19.2\,$\mu$s/step) relative to an identical FP32 policy, while passing pre-specified non-inferiority ($\Delta_{\mathrm{NI}}=0.25$) at $N=10$--$50$ ($+0.108$, $p_{\mathrm{NI}}=0.0015$ at $N=50$), outperforming Centralized FP32 ($p<10^{-4}$), FESTIVE ($p=0.012$), and BBA at $N=10$--$25$ ($p\le 0.006$), and cutting Cloud offloading by 37.8\% and switch rate by $8.0\times$ vs.\ BBA at $N=50$. Meanwhile, symmetric INT8-Matched delivers the highest peak-load QoE ($+1.785$ vs.\ $+1.536$, $p=0.0032$), giving edge operators a clear, statistically validated choice along the precision QoE efficiency Pareto frontier.
 
+\renewcommand{\IEEEbibitemsep}{0pt plus 0.5pt}
 \bibliographystyle{IEEEtran}
 \bibliography{references}
 

@@ -47,7 +47,7 @@ def draw_cloud(ax, cx, cy, w=3.8, h=1.25, fc='#90CAF9', ec='#1E88E5'):
 def draw_proposed_system_design():
     """
     Generates a publication-ready System Architecture diagram for
-    the Robust and Lightweight Edge-DASH framework (Hybrid BNN-A2C).
+    the Robust and Lightweight Edge-DASH framework (Hybrid BNN-PPO).
     """
     fig, ax = plt.subplots(figsize=(16, 8.2))
     ax.set_xlim(0, 16)
@@ -82,9 +82,9 @@ def draw_proposed_system_design():
         fc=c_agent_bg, ec=c_agent_ec, linestyle='--', lw=2.0, zorder=1
     )
     ax.add_patch(agent_panel)
-    ax.text(3.725, 6.80, "Proposed Hybrid BNN-A2C Agent",
+    ax.text(3.725, 6.80, "Proposed Hybrid BNN-PPO Agent",
             ha='center', va='center', fontsize=14.0, fontweight='bold', color='#212121', zorder=5)
-    ax.text(3.725, 6.45, "(On-Policy, No Experience Replay)",
+    ax.text(3.725, 6.45, "(On-Policy Clipped PPO + GAE, No Replay)",
             ha='center', va='center', fontsize=9.8, style='italic', color='#555555', zorder=5)
 
     # Actor Box
@@ -108,12 +108,12 @@ def draw_proposed_system_design():
         fc=c_critic_bg, ec=c_critic_ec, lw=1.8, zorder=3
     )
     ax.add_patch(critic_box)
-    ax.text(5.275, 5.76, "Centralized Critic", ha='center', va='center',
-            fontsize=11.3, fontweight='bold', color='#0D47A1', zorder=5)
-    ax.text(5.275, 5.18, "State-Value Network\n(Mean-Pooled)",
-            ha='center', va='center', fontsize=9.6, color='#212121', zorder=5)
-    ax.text(5.275, 4.46, "$V_\\phi(S_t)$\n(1-bit Hidden Core)",
-            ha='center', va='center', fontsize=10.0, color='#0D47A1', fontweight='bold', zorder=5)
+    ax.text(5.275, 5.76, "Per-User Context Critic", ha='center', va='center',
+            fontsize=11.0, fontweight='bold', color='#0D47A1', zorder=5)
+    ax.text(5.275, 5.18, "Local + Mean-Pooled\nCell Context (Training Only)",
+            ha='center', va='center', fontsize=9.2, color='#212121', zorder=5)
+    ax.text(5.275, 4.46, "$V_\\phi(s_{u,t}, \\bar{h}_t)$\n(1-bit Hidden Core)",
+            ha='center', va='center', fontsize=9.8, color='#0D47A1', fontweight='bold', zorder=5)
 
     # On-Policy Rollout & Advantage Box
     adv_box = FancyBboxPatch(
@@ -122,10 +122,10 @@ def draw_proposed_system_design():
         fc=c_adv_bg, ec=c_adv_ec, lw=1.8, zorder=3
     )
     ax.add_patch(adv_box)
-    ax.text(3.725, 2.90, "On-Policy Rollout & Advantage Update", ha='center', va='center',
+    ax.text(3.725, 2.90, "On-Policy PPO Rollout & GAE Update", ha='center', va='center',
             fontsize=11.5, fontweight='bold', color='#BF360C', zorder=5)
-    ax.text(3.725, 2.40, "$(S_t, A_t, r_{u,t}) \\;\\longrightarrow\\; \\delta_{u,t} = R_{u,t} - V_\\phi(S_t) \\;|\\; H(\\pi)$",
-            ha='center', va='center', fontsize=10.2, color='#212121',
+    ax.text(3.725, 2.40, "$(S_t, A_t, r_{u,t}) \\;\\longrightarrow\\; \\hat{A}_{u,t}^{\\mathrm{GAE}} \\;|\\; \\mathrm{Clip}(\\epsilon) + \\lambda H(\\pi)$",
+            ha='center', va='center', fontsize=9.9, color='#212121',
             bbox=dict(facecolor='white', edgecolor='#FFCC80', boxstyle='round,pad=0.22', alpha=0.9), zorder=5)
     ax.text(3.725, 1.94, "STE Gradients  +  Latent Weight Clamping $[-1, 1]$",
             ha='center', va='center', fontsize=9.4, style='italic', color='#4E342E', zorder=5)
@@ -140,8 +140,8 @@ def draw_proposed_system_design():
     # Critic -> Advantage (Value Baseline)
     ax.annotate("", xy=(4.75, 3.30), xytext=(4.75, 3.95),
                 arrowprops=dict(arrowstyle="-|>", lw=2.0, color='#1565C0', mutation_scale=14), zorder=6)
-    ax.text(4.65, 3.63, "Value\n$V_\\phi(S_t)$", ha='right', va='center',
-            fontsize=8.6, color='#0D47A1', fontweight='bold')
+    ax.text(4.65, 3.63, "Value\n$V_\\phi(s_{u,t},\\bar{h}_t)$", ha='right', va='center',
+            fontsize=8.2, color='#0D47A1', fontweight='bold')
 
     # Advantage -> Critic (Value Loss)
     ax.annotate("", xy=(5.65, 3.95), xytext=(5.65, 3.30),
@@ -179,9 +179,9 @@ def draw_proposed_system_design():
                                 fc='#37474F', ec='#212121', lw=1.2, zorder=5))
     ax.text(11.22, 4.44, "AI", ha='center', va='center', color='white',
             fontsize=9.2, fontweight='bold', zorder=6)
-    ax.text(13.00, 4.44, "BNN-A2C  |  Cache & Transcoding", ha='center', va='center',
-            fontsize=9.2, color='#1B5E20', fontweight='bold', zorder=5)
-    ax.text(12.82, 4.14, "(Intermediate Bitrates: 480p–720p)", ha='center', va='center',
+    ax.text(13.00, 4.44, "BNN-PPO  |  Zipf Cache & Transcode", ha='center', va='center',
+            fontsize=9.1, color='#1B5E20', fontweight='bold', zorder=5)
+    ax.text(12.82, 4.14, "(25 GHz CPU, 480p–1080p Cache)", ha='center', va='center',
             fontsize=8.1, color='#2E7D32', zorder=5)
 
     # Tier 2: Small Cells
@@ -248,8 +248,8 @@ def draw_proposed_system_design():
                 arrowprops=dict(arrowstyle="-|>", lw=2.0, color=c_state, mutation_scale=12), zorder=5)
     ax.text(3.725, 5.02, "$S_t$", ha='center', va='bottom', fontsize=9.2, fontweight='bold', color='#0D47A1')
 
-    ax.text(8.16, 0.42, "State $S_t$  (Buffer Occupancy $B_t$, Estimated Throughput $\\hat{C}_t$, History)",
-            ha='center', va='center', fontsize=11.5, fontweight='bold', color='#0D47A1', zorder=8)
+    ax.text(8.16, 0.42, "State $S_t$  (Buffer $B_t$, Throughput/Bitrate History, Cache Tiers)",
+            ha='center', va='center', fontsize=11.0, fontweight='bold', color='#0D47A1', zorder=8)
 
     plt.tight_layout(pad=0.35)
 

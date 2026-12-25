@@ -1,511 +1,532 @@
-import numpy as np
-import pandas as pd
-import random
-import os
-import yaml
+"""
+RL-Edge-DASH Phase 3 Full Experiment Runner:
+  - 10 independent seeds ([1..10]), disjoint from Phase 1/2 tuning seeds
+  - Fresh, independent HetNet topologies, user PPP positions, Zipf video
+    assignments, and fading traces for TRAIN vs. UNSEEN TEST per (seed, N)
+  - 4-way DRL precision ladder (Centralized FP32, FP32-Matched, INT8-Matched,
+    Proposed BNN) trained with unified PPO+GAE and equally tuned LRs
+  - 4 classical/reference baselines (Always-240p, BBA, FESTIVE, Oracle)
+    evaluated on the exact same test windows across all N in {5, 10, 15, 25, 50}
+  - Exact paired t-tests, p-values, 95% CIs, and pre-specified non-inferiority
+    testing (margin = 0.25 QoE units)
+"""
 import json
-import math
+import os
+import platform
+import random
 import shutil
-import multiprocessing
+import subprocess
+import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
-from types import SimpleNamespace
-import matplotlib
-matplotlib.use('Agg')
-import torch
+from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
+import matplotlib
+matplotlib.use("Agg")
+import numpy as np
+import torch
+import yaml
+
+from src.agents import (
+    BNNAgent,
+    CentralizedFP32Agent,
+    FP32MatchedAgent,
+    INT8MatchedAgent,
+)
+from src.classical_baselines import (
+    always_240p_action,
+    bba_action,
+    evaluate_policy,
+    festive_action,
+    oracle_action,
+)
 from src.logger import logger
-from src.simulation_env import NetworkEnvironment, MultiUserVideoEnvironment, SingleUserPlayer
-from src.agents import DNNAgent, FP32MatchedAgent, BNNAgent
 from src.models import calculate_model_efficiency
-
+from src.simulation_env import (
+    MultiUserVideoEnvironment,
+    NetworkEnvironment,
+    SingleUserPlayer,
+    generate_hetnet_scenario,
+)
+from src.stats_utils import HAS_SCIPY, paired_comparison, summarize_samples
+from visualization.plot_model_efficiency import plot_model_efficiency
 from visualization.plot_rms_error import plot_rms_error
+from visualization.plot_scalability_analysis import plot_scalability_analysis
+from visualization.plot_scenario_results import plot_scenario_results
 from visualization.plot_streaming_source import plot_streaming_source
 from visualization.plot_training_convergence import plot_training_convergence
-from visualization.plot_scenario_results import plot_scenario_results
-from visualization.plot_scalability_analysis import plot_scalability_analysis
-from visualization.plot_model_efficiency import plot_model_efficiency
 
 # ==========================================
-# Default Configuration Parameters
+# Configuration
 # ==========================================
 def load_config(config_path="config/default_params.yaml"):
-    with open(config_path, 'r') as f:
+    with open(config_path, "r") as f:
         return yaml.safe_load(f)
 
-cfg = load_config()
 
-DATASET_FILE      = cfg['paths']['dataset']
-RESULTS_DIR       = cfg['paths']['results_dir']
-PAPER_FIGURES_DIR = cfg['paths'].get('paper_figures_dir', 'docs/figures')
-TRACE_FILE        = cfg['paths']['train_trace']
-TEST_TRACE_FILE   = cfg['paths']['test_trace']
+CFG = load_config()
+RESULTS_DIR = CFG["paths"]["results_dir"]
+PAPER_FIGURES_DIR = CFG["paths"].get("paper_figures_dir", "docs/figures")
+SIM_STEPS = int(CFG["simulation"]["steps_per_episode"])
+NUM_EPISODES = int(CFG["simulation"]["num_episodes"])
+EVAL_EPISODES = int(CFG["simulation"]["eval_episodes"])
+PPO_CFG = CFG["hyperparameters"]["ppo"]
 
-SIM_STEPS       = cfg['simulation']['steps_per_episode']
-NUM_EPISODES    = cfg['simulation']['num_episodes']
-EVAL_EPISODES   = cfg['simulation']['eval_episodes']
-
-DNN_LR          = cfg['hyperparameters']['dnn']['lr']
-DNN_GAMMA       = cfg['hyperparameters']['dnn']['gamma']
-DNN_ENTROPY     = cfg['hyperparameters']['dnn'].get('entropy_coef', 0.01)
-
-FP32_LR         = cfg['hyperparameters']['fp32_matched']['lr']
-FP32_GAMMA      = cfg['hyperparameters']['fp32_matched']['gamma']
-FP32_ENTROPY    = cfg['hyperparameters']['fp32_matched'].get('entropy_coef', 0.01)
-
-BNN_LR          = cfg['hyperparameters']['bnn']['lr']
-BNN_GAMMA       = cfg['hyperparameters']['bnn']['gamma']
-BNN_ENTROPY     = cfg['hyperparameters']['bnn'].get('entropy_coef', 0.01)
-
-# ==========================================
-# Load Dataset and Configuration
-# ==========================================
-logger.info(f"Loading dataset from {DATASET_FILE}...")
-
-if not Path(DATASET_FILE).exists():
-    logger.error(f"Dataset file not found at {DATASET_FILE}!")
-    exit(1)
-
-with open(DATASET_FILE, 'r') as f:
-    DATASET = json.load(f)
-
-CONFIG = DATASET['config']
-RESOLUTIONS = CONFIG['resolutions']
-BITRATE_MAP = [SingleUserPlayer.VIDEO_BITRATES[i] / 1000.0 for i in range(SingleUserPlayer.NUM_BITRATES)]
-
-def set_seed(seed=42):
-    """ Sets deterministic seeds across Python, NumPy, and PyTorch. """
-    random.seed(seed)
-    np.random.seed(seed)
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-
-def calculate_bandwidth(user_loc, topology):
-    """ Calculates bandwidth based on distance to nearest BS. """
-    nearest_dist = float('inf')
-    mbs = topology['MBS']
-    dist_mbs = math.sqrt((user_loc['x'] - mbs['x'])**2 + (user_loc['y'] - mbs['y'])**2)
-    nearest_dist = min(nearest_dist, dist_mbs)
-    
-    for sbs in topology['SBS']:
-        dist_sbs = math.sqrt((user_loc['x'] - sbs['x'])**2 + (user_loc['y'] - sbs['y'])**2)
-        nearest_dist = min(nearest_dist, dist_sbs)
-
-    MAX_BW = 30; MIN_BW = 1
-    normalized_dist = max(nearest_dist, 10) / 500.0 
-    avg_bw = MAX_BW * (1 - normalized_dist)
-    instant_bw = max(MIN_BW, avg_bw + np.random.normal(0, 2))
-    return instant_bw
-
-def generate_traces_for_users(active_user_count, train_trace_path=TRACE_FILE, test_trace_path=TEST_TRACE_FILE):
-    """ Generates synthetic bandwidth traces for a given number of active users. """
-    logger.info(f"Generating bandwidth traces for {active_user_count} users...")
-    os.makedirs(os.path.dirname(train_trace_path) or 'data/traces', exist_ok=True)
-    os.makedirs(os.path.dirname(test_trace_path) or 'data/traces', exist_ok=True)
-
-    topology = DATASET['topology']
-    users = DATASET['users'][:active_user_count]
-
-    trace_data = {}
-    TRACE_LENGTH = SIM_STEPS * 20
-
-    for user in users:
-        u_id = f"User_{user['user_id']}"
-        u_loc = user['location'].copy()
-        user_trace = []
-        for _ in range(TRACE_LENGTH):
-            u_loc['x'] += np.random.normal(0, 0.5)
-            u_loc['y'] += np.random.normal(0, 0.5)
-            user_trace.append(calculate_bandwidth(u_loc, topology))
-        trace_data[u_id] = user_trace
-
-    df = pd.DataFrame(trace_data)
-    df.to_csv(train_trace_path, index=False, header=False)
-
-    df_harsh = df.select_dtypes(include=[np.number]) * 0.7
-    df_harsh.to_csv(test_trace_path, index=False, header=False)
-
-# ==========================================
-# CORE SIMULATION LOOP
-# ==========================================
-def run_training_simulation(agent_type, num_users, trace_file=TRACE_FILE):
-    """ Runs training simulation for the specified agent type. """
-    logger.info(f"Starting training for {agent_type} with {num_users} users...")
-
-    network_env = NetworkEnvironment(trace_file)
-    player_env = MultiUserVideoEnvironment(network_env, num_users)
-    state_dim = player_env.state_dim
-    action_dim = player_env.action_dim_per_user
-    
-    if agent_type == 'DNN':
-        agent = DNNAgent(state_dim, action_dim, num_users, learning_rate=DNN_LR, gamma=DNN_GAMMA, entropy_coef=DNN_ENTROPY)
-    elif agent_type == 'FP32-Matched':
-        agent = FP32MatchedAgent(state_dim, action_dim, num_users, learning_rate=FP32_LR, gamma=FP32_GAMMA, entropy_coef=FP32_ENTROPY)
-    elif agent_type == 'Proposed BNN':
-        agent = BNNAgent(state_dim, action_dim, num_users, learning_rate=BNN_LR, gamma=BNN_GAMMA, entropy_coef=BNN_ENTROPY)
-    else:
-        raise ValueError(f"Unknown agent type: {agent_type}")
-    
-    agent.training_history = []
-    agent.rms_error_history = [] 
-    agent.source_counts = {'Edge': 0, 'MEC': 0, 'Cloud': 0}
-    
-    for episode in range(NUM_EPISODES):
-        if network_env.trace_len > SIM_STEPS:
-            network_env.trace_index = random.randint(0, network_env.trace_len - SIM_STEPS)
-        for user in player_env.users: 
-            user.__init__(user.user_id)
-        
-        episode_reward = 0.0
-        episode_bitrate_errors = []
-        
-        for step in range(SIM_STEPS):
-            current_state = player_env.get_global_state()
-            actions = agent.get_action(current_state, deterministic=False)
-            
-            next_state, reward, done, info = player_env.step(actions)
-            
-            # Streaming source counts
-            for s, cnt in info['source_counts'].items():
-                agent.source_counts[s] += cnt
-
-            # Physical Bitrate Error (Difference between chosen bitrate and actual allocated bandwidth)
-            over_err = info['avg_overestimation_kbps']
-            under_err = info['avg_underestimation_kbps']
-            total_err = np.sqrt(over_err**2 + under_err**2)
-            episode_bitrate_errors.append(total_err)
-
-            # Per-user scaled reward (preserves exact Eq. (1) QoE ratios 1.0 : 4.3 : 1.0)
-            user_rewards = [r / 10.0 for r in info['user_rewards']]
-            agent.rewards.append(user_rewards)
-            
-            if step == SIM_STEPS - 1 or done:
-                agent.learn(next_state, done)
-                
-            episode_reward += reward
-
-        agent.training_history.append(episode_reward / num_users)
-        agent.rms_error_history.append(np.mean(episode_bitrate_errors))
-        if (episode + 1) % 30 == 0 or episode == NUM_EPISODES - 1:
-            logger.info(f"[{agent_type} - {num_users} users] Ep {episode+1}/{NUM_EPISODES} | Reward: {episode_reward / num_users:.2f}")
-
-    return agent
-
-# ==========================================
-# Evaluation Function
-# ==========================================
-def evaluate_agents(agents, num_users, save_dir, test_trace_file=TEST_TRACE_FILE, save_plot=True):
-    """ Evaluates agents across multiple episodes on unseen test trace. """
-    logger.info(f"Evaluating agents for {num_users} users...")
-
-    network_env = NetworkEnvironment(test_trace_file) 
-    player_env = MultiUserVideoEnvironment(network_env, num_users)
-    
-    results = {name: {
-        'rebuf': 0.0,
-        'switches': 0.0,
-        'bitrates': [],
-        'avg_bitrate_kbps': 0.0,
-        'net_qoe': 0.0,
-        'quality_utility': 0.0,
-        'rebuf_penalty': 0.0,
-        'switch_penalty': 0.0,
-        'avg_overestimation_kbps': 0.0,
-        'avg_underestimation_kbps': 0.0
-    } for name in agents.keys()}
-    
-    eval_start_indices = [random.randint(0, max(1, network_env.trace_len - SIM_STEPS)) for _ in range(EVAL_EPISODES)]
-    
-    for name, agent in agents.items():
-        total_rebuf = 0.0
-        total_switches = 0.0
-        total_net_qoe = 0.0
-        total_quality_utility = 0.0
-        total_rebuf_penalty = 0.0
-        total_switch_penalty = 0.0
-        total_overestimation = 0.0
-        total_underestimation = 0.0
-        eval_source_counts = {'Edge': 0, 'MEC': 0, 'Cloud': 0}
-        
-        for start_idx in eval_start_indices:
-            network_env.trace_index = start_idx
-            for user in player_env.users: 
-                user.__init__(user.user_id)
-            curr_state = player_env.get_global_state()
-            last_actions = None
-            
-            for _ in range(SIM_STEPS):
-                action = agent.get_action(curr_state, deterministic=True)
-                
-                if last_actions is not None:
-                    total_switches += np.sum(np.abs(np.array(action) - np.array(last_actions)))
-                last_actions = action
-
-                next_state, reward, done, info = player_env.step(action)
-                results[name]['bitrates'].extend(action)
-                
-                total_rebuf += info['total_rebuffering_sec']
-                total_net_qoe += info['total_net_qoe']
-                total_quality_utility += info['quality_utility']
-                total_rebuf_penalty += info['rebuf_penalty']
-                total_switch_penalty += info['switch_penalty']
-                total_overestimation += info['avg_overestimation_kbps']
-                total_underestimation += info['avg_underestimation_kbps']
-                for s, cnt in info['source_counts'].items():
-                    eval_source_counts[s] += cnt
-                
-                curr_state = next_state
-                if done: break
-        
-        num_eval_steps = EVAL_EPISODES * SIM_STEPS
-        results[name]['rebuf'] = total_rebuf / EVAL_EPISODES
-        results[name]['switches'] = total_switches / (num_eval_steps * num_users)
-        kbps_values = [BITRATE_MAP[int(idx)] for idx in results[name]['bitrates']]
-        results[name]['avg_bitrate_kbps'] = np.mean(kbps_values)
-        results[name]['net_qoe'] = total_net_qoe / num_eval_steps
-        results[name]['quality_utility'] = total_quality_utility / num_eval_steps
-        results[name]['rebuf_penalty'] = total_rebuf_penalty / num_eval_steps
-        results[name]['switch_penalty'] = total_switch_penalty / num_eval_steps
-        results[name]['avg_overestimation_kbps'] = total_overestimation / num_eval_steps
-        results[name]['avg_underestimation_kbps'] = total_underestimation / num_eval_steps
-        
-        total_chunks = sum(eval_source_counts.values())
-        results[name]['edge_pct'] = (eval_source_counts['Edge'] / total_chunks * 100.0) if total_chunks > 0 else 0.0
-        results[name]['mec_pct'] = (eval_source_counts['MEC'] / total_chunks * 100.0) if total_chunks > 0 else 0.0
-        results[name]['cloud_pct'] = (eval_source_counts['Cloud'] / total_chunks * 100.0) if total_chunks > 0 else 0.0
-        if hasattr(agent, 'training_history') and len(agent.training_history) > 0:
-            tail = agent.training_history[-20:]
-            results[name]['final_train_reward'] = float(np.mean(tail))
-        
-        # Attach eval metrics to agent for plotting (reflects trained policy, not random exploration)
-        agent.source_counts = eval_source_counts
-        agent.eval_overestimation = results[name]['avg_overestimation_kbps']
-        agent.eval_underestimation = results[name]['avg_underestimation_kbps']
-
-    if save_plot:
-        plot_scenario_results(results, num_users, save_dir, RESOLUTIONS)
-    return results
-
-# ==========================================
-# MULTI-SEED EXECUTION
-# ==========================================
-SEEDS = [42, 142, 242, 342, 442]
+SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 USER_COUNTS_TO_TEST = [5, 10, 15, 25, 50]
 FOCAL_USERS = 50
-MODEL_NAMES = ['DNN', 'FP32-Matched', 'Proposed BNN']
+MODEL_NAMES = ["Centralized FP32", "FP32-Matched", "INT8-Matched", "Proposed BNN"]
+CLASSICAL_NAMES = ["Always-240p", "BBA", "FESTIVE", "Oracle"]
+ALL_METHODS = MODEL_NAMES + CLASSICAL_NAMES
+RESOLUTIONS = ["240p", "360p", "480p", "720p", "1080p", "1440p"]
+
+# Pre-specified non-inferiority margin (QoE units) locked BEFORE running Phase 3
+PRE_SPECIFIED_NI_MARGIN_QOE = 0.25
+
+MODEL_LRS = {
+    "Centralized FP32": float(CFG["hyperparameters"]["centralized_fp32"]["lr"]),
+    "FP32-Matched":     float(CFG["hyperparameters"]["fp32_matched"]["lr"]),
+    "INT8-Matched":     float(CFG["hyperparameters"]["int8_matched"]["lr"]),
+    "Proposed BNN":     float(CFG["hyperparameters"]["bnn"]["lr"]),
+}
+
 SCALAR_METRICS = [
-    'rebuf', 'switches', 'avg_bitrate_kbps', 'net_qoe',
-    'quality_utility', 'rebuf_penalty', 'switch_penalty',
-    'avg_overestimation_kbps', 'avg_underestimation_kbps',
-    'edge_pct', 'mec_pct', 'cloud_pct', 'final_train_reward'
+    "rebuf",
+    "switch_rate",
+    "switch_magnitude_mbps",
+    "avg_bitrate_kbps",
+    "net_qoe",
+    "quality_utility",
+    "rebuf_penalty",
+    "switch_penalty",
+    "bitrate_rmse_kbps",
+    "avg_overestimation_kbps",
+    "avg_underestimation_kbps",
+    "avg_link_rate_kbps",
+    "edge_pct",
+    "mec_pct",
+    "mec_cache_pct",
+    "mec_transcode_pct",
+    "cloud_pct",
+    "avg_transcode_delay_ms",
+    "avg_cloud_delay_ms",
+    "final_train_qoe",
 ]
 
 
-def run_single_seed(seed):
-    """Picklable worker executing one full sweep across all user counts for a given seed."""
-    torch.set_num_threads(4)
-    seed_results = {}
+def set_seed(seed):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+
+
+def make_agent(model_name, state_dim, action_dim, num_users):
+    kwargs = dict(
+        learning_rate=MODEL_LRS[model_name],
+        gamma=float(PPO_CFG["gamma"]),
+        gae_lambda=float(PPO_CFG["gae_lambda"]),
+        clip_eps=float(PPO_CFG["clip_eps"]),
+        ppo_epochs=int(PPO_CFG["ppo_epochs"]),
+        minibatches=int(PPO_CFG["minibatches"]),
+        entropy_coef_start=float(PPO_CFG["entropy_coef_start"]),
+        entropy_coef_end=float(PPO_CFG["entropy_coef_end"]),
+        value_coef=float(PPO_CFG["value_coef"]),
+        max_grad_norm=float(PPO_CFG["max_grad_norm"]),
+        reward_scale=float(PPO_CFG["reward_scale"]),
+        device="cpu",
+    )
+    if model_name == "Centralized FP32":
+        return CentralizedFP32Agent(state_dim, action_dim, num_users, **kwargs)
+    if model_name == "FP32-Matched":
+        return FP32MatchedAgent(state_dim, action_dim, num_users, **kwargs)
+    if model_name == "INT8-Matched":
+        return INT8MatchedAgent(state_dim, action_dim, num_users, **kwargs)
+    if model_name == "Proposed BNN":
+        return BNNAgent(state_dim, action_dim, num_users, **kwargs)
+    raise ValueError(f"Unknown model name: {model_name}")
+
+
+def _get_git_commit():
+    try:
+        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True).strip()
+    except Exception:
+        return "unknown"
+
+
+def run_unit_job(job):
+    """
+    Trains all 4 DRL models and evaluates all 8 methods on a single (seed, n_users)
+    pair with completely independent TRAIN and UNSEEN TEST HetNet topologies/traces.
+    """
+    seed, n_users = job
+    torch.set_num_threads(1)
+
+    train_seed = seed * 1000 + n_users
+    test_seed = (seed + 500) * 1000 + n_users
+    train_sc = generate_hetnet_scenario(num_users=n_users, trace_len=2000, seed=train_seed)
+    test_sc = generate_hetnet_scenario(num_users=n_users, trace_len=2000, seed=test_seed)
+
+    # Identical deterministic evaluation windows for ALL 8 methods
+    max_start_test = max(1, test_sc["rates_bps"].shape[0] - SIM_STEPS)
+    eval_start_indices = [int(i * max_start_test / EVAL_EPISODES) for i in range(EVAL_EPISODES)]
+
+    unit_metrics = {}
     focal_histories = {}
+    focal_bitrates = {}
 
-    logger.info(f"[Seed {seed}] Starting full sweep across user counts: {USER_COUNTS_TO_TEST}")
+    # 1. Train & evaluate all 4 DRL models
+    for m_idx, m_name in enumerate(MODEL_NAMES):
+        set_seed(seed * 100 + n_users * 10 + m_idx)
+        train_net = NetworkEnvironment(train_sc)
+        train_env = MultiUserVideoEnvironment(train_net, n_users)
+        agent = make_agent(m_name, train_env.state_dim, train_env.action_dim_per_user, n_users)
 
-    for n_users in USER_COUNTS_TO_TEST:
-        set_seed(seed + n_users)
-        train_path = os.path.join('data/traces', f'train_s{seed}_u{n_users}.csv')
-        test_path = os.path.join('data/traces', f'test_s{seed}_u{n_users}.csv')
+        max_start_train = max(1, train_net.trace_len - SIM_STEPS)
+        train_qoe_history = []
+        train_rmse_history = []
 
-        try:
-            generate_traces_for_users(n_users, train_trace_path=train_path, test_trace_path=test_path)
+        for ep in range(NUM_EPISODES):
+            start_idx = random.randint(0, max_start_train)
+            state = train_env.reset(start_index=start_idx)
+            ep_qoe = 0.0
+            ep_sq_err = 0.0
+            for step in range(SIM_STEPS):
+                actions = agent.get_action(state, deterministic=False)
+                next_state, _, done, info = train_env.step(actions)
+                agent.store_reward(info["user_rewards"])
+                ep_qoe += info["total_net_qoe"]
+                ep_sq_err += info["squared_bitrate_error_kbps2"]
+                state = next_state
+                if step == SIM_STEPS - 1 or done:
+                    progress = ep / max(1, NUM_EPISODES - 1)
+                    agent.learn(next_state, done=True, progress=progress)
 
-            agents = {}
-            for m_name in MODEL_NAMES:
-                agents[m_name] = run_training_simulation(m_name, n_users, trace_file=train_path)
+            train_qoe_history.append(ep_qoe / SIM_STEPS)
+            train_rmse_history.append(float(np.sqrt(ep_sq_err / SIM_STEPS)))
 
-            scenario_metrics = evaluate_agents(
-                agents, n_users, RESULTS_DIR, test_trace_file=test_path, save_plot=False
+        # Unseen test evaluation (deterministic)
+        def _drl_policy(env, _ag=agent):
+            return _ag.get_action(env.get_global_state(), deterministic=True)
+
+        eval_res = evaluate_policy(
+            _drl_policy,
+            test_sc,
+            num_users=n_users,
+            sim_steps=SIM_STEPS,
+            eval_episodes=EVAL_EPISODES,
+            start_indices=eval_start_indices,
+        )
+        tail = min(100, max(1, NUM_EPISODES // 6))
+        eval_res["final_train_qoe"] = float(np.mean(train_qoe_history[-tail:]))
+        eval_res["updates"] = int(agent.total_updates)
+        unit_metrics[m_name] = eval_res
+
+        if n_users == FOCAL_USERS:
+            focal_histories[m_name] = {
+                "training_history": [float(v) for v in train_qoe_history],
+                "rms_error_history": [float(v) for v in train_rmse_history],
+            }
+            # Collect resolution histogram from unseen test evaluation
+            br_env = MultiUserVideoEnvironment(NetworkEnvironment(test_sc), n_users)
+            bitrates = []
+            for st_idx in eval_start_indices:
+                br_env.reset(start_index=st_idx)
+                for _ in range(SIM_STEPS):
+                    acts = agent.get_action(br_env.get_global_state(), deterministic=True)
+                    bitrates.extend(acts)
+                    br_env.step(acts)
+            focal_bitrates[m_name] = {"bitrates": [int(b) for b in bitrates]}
+
+    # 2. Evaluate all 4 classical/reference baselines on the exact same test windows
+    for c_name, c_fn in (
+        ("Always-240p", always_240p_action),
+        ("BBA", bba_action),
+        ("FESTIVE", festive_action),
+        ("Oracle", oracle_action),
+    ):
+        eval_res = evaluate_policy(
+            c_fn,
+            test_sc,
+            num_users=n_users,
+            sim_steps=SIM_STEPS,
+            eval_episodes=EVAL_EPISODES,
+            start_indices=eval_start_indices,
+        )
+        eval_res["final_train_qoe"] = eval_res["net_qoe"]
+        unit_metrics[c_name] = eval_res
+
+    return {
+        "seed": seed,
+        "num_users": n_users,
+        "metrics": unit_metrics,
+        "focal_histories": focal_histories,
+        "focal_bitrates": focal_bitrates,
+    }
+
+
+def build_paired_suite(metrics_by_seed, n_users):
+    """Computes exact paired t-tests, p-values, 95% CIs, and non-inferiority checks."""
+    pairs = [
+        ("Proposed BNN", "FP32-Matched"),
+        ("Proposed BNN", "INT8-Matched"),
+        ("Proposed BNN", "Centralized FP32"),
+        ("Proposed BNN", "BBA"),
+        ("Proposed BNN", "FESTIVE"),
+        ("INT8-Matched", "FP32-Matched"),
+        ("FP32-Matched", "Centralized FP32"),
+        ("FP32-Matched", "BBA"),
+        ("FP32-Matched", "FESTIVE"),
+    ]
+    metric_specs = [
+        ("net_qoe", True, PRE_SPECIFIED_NI_MARGIN_QOE),
+        ("rebuf", False, None),
+        ("switch_rate", False, None),
+        ("avg_bitrate_kbps", True, None),
+        ("cloud_pct", False, None),
+        ("avg_overestimation_kbps", False, None),
+        ("bitrate_rmse_kbps", False, None),
+        ("final_train_qoe", True, None),
+    ]
+    suite = {}
+    for a_name, b_name in pairs:
+        key = f"{a_name}__vs__{b_name}"
+        suite[key] = {}
+        for m_key, higher_better, ni_margin in metric_specs:
+            vals_a = [metrics_by_seed[s][a_name][m_key] for s in SEEDS]
+            vals_b = [metrics_by_seed[s][b_name][m_key] for s in SEEDS]
+            suite[key][m_key] = paired_comparison(
+                vals_a, vals_b, higher_is_better=higher_better, ni_margin=ni_margin
             )
-
-            seed_results[n_users] = {}
-            for m_name in MODEL_NAMES:
-                seed_results[n_users][m_name] = {
-                    k: float(scenario_metrics[m_name][k]) for k in SCALAR_METRICS if k in scenario_metrics[m_name]
-                }
-
-            if n_users == FOCAL_USERS:
-                for m_name in MODEL_NAMES:
-                    focal_histories[m_name] = {
-                        'training_history': [float(v) for v in agents[m_name].training_history],
-                        'rms_error_history': [float(v) for v in agents[m_name].rms_error_history],
-                        'eval_source_counts': dict(agents[m_name].source_counts),
-                        'bitrates': [int(b) for b in scenario_metrics[m_name]['bitrates']],
-                    }
-
-            logger.info(
-                f"[Seed {seed} | N={n_users}] "
-                f"BNN QoE={scenario_metrics['Proposed BNN']['net_qoe']:.2f}, "
-                f"Rebuf={scenario_metrics['Proposed BNN']['rebuf']:.1f}s | "
-                f"DNN QoE={scenario_metrics['DNN']['net_qoe']:.2f}, "
-                f"Rebuf={scenario_metrics['DNN']['rebuf']:.1f}s"
-            )
-        finally:
-            for p in (train_path, test_path):
-                if os.path.exists(p):
-                    os.remove(p)
-
-    logger.info(f"[Seed {seed}] Completed all user counts.")
-    return {'seed': seed, 'results': seed_results, 'focal_histories': focal_histories}
+    return suite
 
 
 def run_full_experiment():
-    """ Runs the full 5-seed parallel experimental sweep and ablation study. """
+    t0 = time.time()
     os.makedirs(RESULTS_DIR, exist_ok=True)
     os.makedirs(PAPER_FIGURES_DIR, exist_ok=True)
+    os.makedirs("outputs/logs", exist_ok=True)
 
-    logger.info(f"Starting 5-Seed Experimental Sweep | Seeds: {SEEDS} | User Counts: {USER_COUNTS_TO_TEST}")
-
-    # 1. Model Efficiency Analysis (Ablation at focal scenario N=50)
-    env_sample = MultiUserVideoEnvironment(NetworkEnvironment(TRACE_FILE), FOCAL_USERS)
-    efficiency_data = calculate_model_efficiency(env_sample.state_dim, env_sample.action_dim_per_user, FOCAL_USERS)
-    for m_name, m_stats in efficiency_data.items():
-        logger.info(
-            f"[Efficiency @ N={FOCAL_USERS}] {m_name}: {m_stats['memory_kb']:.1f} KB, "
-            f"{m_stats['energy_uj']:.3f} uJ/step ({m_stats['precision']})"
-        )
-    with open(os.path.join(RESULTS_DIR, 'model_efficiency.json'), 'w') as f:
-        json.dump(efficiency_data, f, indent=2)
-    plot_model_efficiency(efficiency_data, RESULTS_DIR)
-    shutil.copy(
-        os.path.join(RESULTS_DIR, 'fig_model_efficiency.png'),
-        os.path.join(PAPER_FIGURES_DIR, 'fig_model_efficiency.png')
+    # Dedicated auditable run log
+    run_log_path = Path("outputs/logs/phase3_final_10seed.log")
+    logger.info(
+        f"Starting Phase 3 10-Seed Sweep | Seeds={SEEDS} | N={USER_COUNTS_TO_TEST} | "
+        f"Episodes={NUM_EPISODES} | LRs={MODEL_LRS} | scipy={HAS_SCIPY}"
     )
 
-    # 2. Execute all seeds in parallel using CUDA-safe 'spawn' context
-    ctx = multiprocessing.get_context("spawn")
-    all_seed_outputs = []
-    with ProcessPoolExecutor(max_workers=len(SEEDS), mp_context=ctx) as executor:
-        futures = [executor.submit(run_single_seed, s) for s in SEEDS]
-        for fut in futures:
-            all_seed_outputs.append(fut.result())
+    # 1. 4-Way Actor Efficiency Ablation at N=50
+    eff = calculate_model_efficiency(FOCAL_USERS * 32, SingleUserPlayer.NUM_BITRATES, FOCAL_USERS)
+    with open(os.path.join(RESULTS_DIR, "model_efficiency.json"), "w") as f:
+        json.dump(eff, f, indent=2)
+    plot_model_efficiency(eff, RESULTS_DIR)
+    shutil.copy(
+        os.path.join(RESULTS_DIR, "fig_model_efficiency.png"),
+        os.path.join(PAPER_FIGURES_DIR, "fig_model_efficiency.png"),
+    )
 
-    # 3. Aggregate mean ± std and median [IQR] across seeds
-    aggregated_results = {}
-    for n_users in USER_COUNTS_TO_TEST:
-        aggregated_results[n_users] = {}
-        for m_name in MODEL_NAMES:
-            stats = {'num_seeds': len(SEEDS)}
+    # 2. Schedule heaviest jobs first (N=50 -> N=5) for optimal CPU balancing
+    jobs = [(s, n) for n in sorted(USER_COUNTS_TO_TEST, reverse=True) for s in SEEDS]
+    max_workers = min(24, max(4, (os.cpu_count() or 8) - 4))
+    logger.info(f"Dispatching {len(jobs)} independent (seed, N) jobs across {max_workers} CPU workers...")
+
+    all_outputs = []
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        for idx, res in enumerate(executor.map(run_unit_job, jobs), start=1):
+            all_outputs.append(res)
+            n = res["num_users"]
+            s = res["seed"]
+            m = res["metrics"]
+            msg = (
+                f"[{idx:02d}/{len(jobs)}] seed={s:2d} N={n:2d} | "
+                f"BNN={m['Proposed BNN']['net_qoe']:+.3f} "
+                f"INT8={m['INT8-Matched']['net_qoe']:+.3f} "
+                f"FP32M={m['FP32-Matched']['net_qoe']:+.3f} "
+                f"Cent={m['Centralized FP32']['net_qoe']:+.3f} | "
+                f"BBA={m['BBA']['net_qoe']:+.3f} "
+                f"FEST={m['FESTIVE']['net_qoe']:+.3f} "
+                f"Orac={m['Oracle']['net_qoe']:+.3f}"
+            )
+            logger.info(msg)
+
+    # 3. Organize results by (N, seed)
+    by_n_seed = {n: {} for n in USER_COUNTS_TO_TEST}
+    focal_histories_by_model = {m: {"training": [], "rmse": []} for m in MODEL_NAMES}
+    focal_bitrates_agg = {m: {"bitrates": []} for m in MODEL_NAMES}
+
+    for out in sorted(all_outputs, key=lambda r: (r["num_users"], r["seed"])):
+        n = out["num_users"]
+        s = out["seed"]
+        by_n_seed[n][s] = out["metrics"]
+        if n == FOCAL_USERS:
+            for m in MODEL_NAMES:
+                focal_histories_by_model[m]["training"].append(out["focal_histories"][m]["training_history"])
+                focal_histories_by_model[m]["rmse"].append(out["focal_histories"][m]["rms_error_history"])
+                focal_bitrates_agg[m]["bitrates"].extend(out["focal_bitrates"][m]["bitrates"])
+
+    # 4. Aggregate summary statistics (mean, sample SD, 95% CI, median, IQR, min, max)
+    summary_json = {}
+    plot_data = {}
+    paired_all_n = {}
+
+    for n in USER_COUNTS_TO_TEST:
+        summary_json[str(n)] = {}
+        plot_data[n] = {}
+        for method in ALL_METHODS:
+            m_summary = {"num_seeds": len(SEEDS)}
+            m_flat = {}
             for k in SCALAR_METRICS:
-                vals = [out['results'][n_users][m_name][k] for out in all_seed_outputs if k in out['results'][n_users][m_name]]
-                if vals:
-                    arr = np.asarray(vals, dtype=float)
-                    stats[k] = float(np.mean(arr))
-                    stats[f'{k}_std'] = float(np.std(arr))
-                    stats[f'{k}_median'] = float(np.median(arr))
-                    stats[f'{k}_q25'] = float(np.percentile(arr, 25))
-                    stats[f'{k}_q75'] = float(np.percentile(arr, 75))
-            aggregated_results[n_users][m_name] = stats
+                vals = [by_n_seed[n][s][method][k] for s in SEEDS]
+                ss = summarize_samples(vals)
+                m_summary[k] = ss
+                m_flat[k] = ss["mean"]
+                m_flat[f"{k}_std"] = ss["std"]
+                m_flat[f"{k}_median"] = ss["median"]
+                m_flat[f"{k}_q25"] = ss["q25"]
+                m_flat[f"{k}_q75"] = ss["q75"]
+            summary_json[str(n)][method] = m_summary
+            plot_data[n][method] = m_flat
+        paired_all_n[str(n)] = build_paired_suite(by_n_seed[n], n)
 
-    # 3b. Compute paired statistics at focal scenario N=50 (BNN vs DNN / FP32-Matched)
-    paired_stats = {}
-    for ref_name in ('DNN', 'FP32-Matched'):
-        paired_stats[f'BNN_vs_{ref_name}'] = {}
-        for k, higher_is_better in [
-            ('net_qoe', True),
-            ('rebuf', False),
-            ('switches', False),
-            ('avg_overestimation_kbps', False),
-            ('cloud_pct', False),
-            ('final_train_reward', True),
-        ]:
-            bnn_v = np.array([out['results'][FOCAL_USERS]['Proposed BNN'][k] for out in all_seed_outputs], dtype=float)
-            ref_v = np.array([out['results'][FOCAL_USERS][ref_name][k] for out in all_seed_outputs], dtype=float)
-            diffs = (bnn_v - ref_v) if higher_is_better else (ref_v - bnn_v)
-            wins = int(np.sum(diffs > 0))
-            mean_d = float(np.mean(diffs))
-            std_d = float(np.std(diffs, ddof=1)) if len(diffs) > 1 else 0.0
-            t_stat = float(mean_d / (std_d / math.sqrt(len(diffs)))) if std_d > 1e-12 else 0.0
-            entry = {
-                'bnn_wins': wins,
-                'num_seeds': len(diffs),
-                'mean_advantage': mean_d,
-                'std_diff': std_d,
-                'paired_t': t_stat,
-                'bnn_per_seed': [float(x) for x in bnn_v],
-                'ref_per_seed': [float(x) for x in ref_v],
-            }
-            try:
-                from scipy import stats as sp_stats
-                _, p_val = sp_stats.ttest_rel(bnn_v, ref_v)
-                entry['paired_p'] = float(p_val)
-            except Exception:
-                pass
-            paired_stats[f'BNN_vs_{ref_name}'][k] = entry
+    # Save JSON artifacts
+    with open(os.path.join(RESULTS_DIR, "experiment_summary.json"), "w") as f:
+        json.dump(summary_json, f, indent=2)
+    with open(os.path.join(RESULTS_DIR, "paired_stats_all_n.json"), "w") as f:
+        json.dump(paired_all_n, f, indent=2)
+    with open(os.path.join(RESULTS_DIR, "paired_stats_n50.json"), "w") as f:
+        json.dump(paired_all_n[str(FOCAL_USERS)], f, indent=2)
 
-    paired_path = os.path.join(RESULTS_DIR, 'paired_stats_n50.json')
-    with open(paired_path, 'w') as f:
-        json.dump(paired_stats, f, indent=2)
-    logger.info(f"Saved paired statistics at N={FOCAL_USERS} to {paired_path}")
+    elapsed = time.time() - t0
+    meta = {
+        "timestamp": datetime.now().isoformat(),
+        "git_commit": _get_git_commit(),
+        "runtime_sec": round(elapsed, 2),
+        "python_version": platform.python_version(),
+        "torch_version": torch.__version__,
+        "numpy_version": np.__version__,
+        "scipy_available": HAS_SCIPY,
+        "cpu_count": os.cpu_count(),
+        "max_workers": max_workers,
+        "platform": platform.platform(),
+        "cuda_available": torch.cuda.is_available(),
+        "gpu_name": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        "seeds": SEEDS,
+        "user_counts": USER_COUNTS_TO_TEST,
+        "focal_users": FOCAL_USERS,
+        "num_episodes": NUM_EPISODES,
+        "sim_steps": SIM_STEPS,
+        "eval_episodes": EVAL_EPISODES,
+        "ppo_updates_per_model": NUM_EPISODES * int(PPO_CFG["ppo_epochs"]) * int(PPO_CFG["minibatches"]),
+        "model_lrs": MODEL_LRS,
+        "ppo_config": PPO_CFG,
+        "pre_specified_ni_margin_qoe": PRE_SPECIFIED_NI_MARGIN_QOE,
+        "network_config": CFG.get("network", {}),
+        "caching_config": CFG.get("caching", {}),
+    }
+    with open(os.path.join(RESULTS_DIR, "experiment_meta.json"), "w") as f:
+        json.dump(meta, f, indent=2)
 
-    # 4. Generate N=50 focal figures with mean ± std bands and error bars
-    focal_dir = os.path.join(RESULTS_DIR, f'users_{FOCAL_USERS}')
-    os.makedirs(focal_dir, exist_ok=True)
-    focal_agents = {}
-    focal_eval_bitrates = {}
+    # 5. Generate & copy all publication figures
+    plot_scalability_analysis(plot_data, RESULTS_DIR)
 
-    for m_name in MODEL_NAMES:
-        st = aggregated_results[FOCAL_USERS][m_name]
-        focal_agents[m_name] = SimpleNamespace(
-            training_history_seeds=[out['focal_histories'][m_name]['training_history'] for out in all_seed_outputs],
-            rms_error_history_seeds=[out['focal_histories'][m_name]['rms_error_history'] for out in all_seed_outputs],
-            eval_overestimation=st['avg_overestimation_kbps'],
-            eval_overestimation_std=st['avg_overestimation_kbps_std'],
-            eval_underestimation=st['avg_underestimation_kbps'],
-            eval_underestimation_std=st['avg_underestimation_kbps_std'],
+    # Build lightweight namespace objects for focal-load figures
+    agents_ns = {}
+    for m in MODEL_NAMES:
+        ms = summary_json[str(FOCAL_USERS)][m]
+        agents_ns[m] = SimpleNamespace(
+            training_history_seeds=focal_histories_by_model[m]["training"],
+            rms_error_history_seeds=focal_histories_by_model[m]["rmse"],
+            eval_overestimation=ms["avg_overestimation_kbps"]["mean"],
+            eval_overestimation_std=ms["avg_overestimation_kbps"]["std"],
+            eval_underestimation=ms["avg_underestimation_kbps"]["mean"],
+            eval_underestimation_std=ms["avg_underestimation_kbps"]["std"],
             source_pct_mean={
-                'Edge': st['edge_pct'],
-                'MEC': st['mec_pct'],
-                'Cloud': st['cloud_pct'],
+                "Edge": ms["edge_pct"]["mean"],
+                "MEC_Cache": ms["mec_cache_pct"]["mean"],
+                "MEC_Transcode": ms["mec_transcode_pct"]["mean"],
+                "Cloud": ms["cloud_pct"]["mean"],
             },
             source_pct_std={
-                'Edge': st['edge_pct_std'],
-                'MEC': st['mec_pct_std'],
-                'Cloud': st['cloud_pct_std'],
+                "Edge": ms["edge_pct"]["std"],
+                "MEC_Cache": ms["mec_cache_pct"]["std"],
+                "MEC_Transcode": ms["mec_transcode_pct"]["std"],
+                "Cloud": ms["cloud_pct"]["std"],
             },
         )
-        combined_br = []
-        for out in all_seed_outputs:
-            combined_br.extend(out['focal_histories'][m_name]['bitrates'])
-        focal_eval_bitrates[m_name] = {'bitrates': combined_br}
+    # Also include BBA in delivery-tier comparison
+    bba_ms = summary_json[str(FOCAL_USERS)]["BBA"]
+    source_ns = dict(agents_ns)
+    source_ns["BBA"] = SimpleNamespace(
+        source_pct_mean={
+            "Edge": bba_ms["edge_pct"]["mean"],
+            "MEC_Cache": bba_ms["mec_cache_pct"]["mean"],
+            "MEC_Transcode": bba_ms["mec_transcode_pct"]["mean"],
+            "Cloud": bba_ms["cloud_pct"]["mean"],
+        },
+        source_pct_std={
+            "Edge": bba_ms["edge_pct"]["std"],
+            "MEC_Cache": bba_ms["mec_cache_pct"]["std"],
+            "MEC_Transcode": bba_ms["mec_transcode_pct"]["std"],
+            "Cloud": bba_ms["cloud_pct"]["std"],
+        },
+    )
 
-    plot_training_convergence(focal_agents, FOCAL_USERS, focal_dir)
-    plot_rms_error(focal_agents, FOCAL_USERS, focal_dir)
-    plot_streaming_source(focal_agents, FOCAL_USERS, focal_dir)
-    plot_scenario_results(focal_eval_bitrates, FOCAL_USERS, focal_dir, RESOLUTIONS)
+    plot_training_convergence(agents_ns, FOCAL_USERS, RESULTS_DIR)
+    plot_rms_error(agents_ns, FOCAL_USERS, RESULTS_DIR)
+    plot_streaming_source(source_ns, FOCAL_USERS, RESULTS_DIR)
+    plot_scenario_results(focal_bitrates_agg, FOCAL_USERS, RESULTS_DIR, RESOLUTIONS)
 
-    shutil.copy(os.path.join(focal_dir, 'fig_convergence.png'), os.path.join(PAPER_FIGURES_DIR, 'fig_convergence.png'))
-    shutil.copy(os.path.join(focal_dir, 'fig_rms_error.png'), os.path.join(PAPER_FIGURES_DIR, 'fig_rms_error.png'))
-    shutil.copy(os.path.join(focal_dir, 'fig_over_under_estimation.png'), os.path.join(PAPER_FIGURES_DIR, 'fig_over_under_estimation.png'))
-    shutil.copy(os.path.join(focal_dir, 'fig_streaming_source.png'), os.path.join(PAPER_FIGURES_DIR, 'fig_streaming_source.png'))
-    shutil.copy(os.path.join(focal_dir, f'bitrate_dist_users_{FOCAL_USERS}.png'), os.path.join(PAPER_FIGURES_DIR, 'fig_bitrate_distribution.png'))
+    figure_files = [
+        "fig_model_efficiency.png",
+        "final_scalability_rebuf.png",
+        "final_scalability_stability.png",
+        "final_scalability_bitrate.png",
+        "final_scalability_qoe.png",
+        "final_qoe_breakdown.png",
+        "fig_over_under_estimation.png",
+        "fig_rms_error.png",
+        "fig_streaming_source.png",
+        "fig_convergence.png",
+    ]
+    for fn in figure_files:
+        src = os.path.join(RESULTS_DIR, fn)
+        if os.path.exists(src):
+            shutil.copy(src, os.path.join(PAPER_FIGURES_DIR, fn))
+    shutil.copy(
+        os.path.join(RESULTS_DIR, f"bitrate_dist_users_{FOCAL_USERS}.png"),
+        os.path.join(PAPER_FIGURES_DIR, "fig_bitrate_distribution.png"),
+    )
 
-    # 5. Scalability Analysis Plots across all user loads
-    plot_scalability_analysis(aggregated_results, RESULTS_DIR)
-    for fig_name in ['final_scalability_rebuf.png', 'final_scalability_stability.png',
-                     'final_scalability_bitrate.png', 'final_scalability_qoe.png', 'final_qoe_breakdown.png']:
-        src_fig = os.path.join(RESULTS_DIR, fig_name)
-        if os.path.exists(src_fig):
-            shutil.copy(src_fig, os.path.join(PAPER_FIGURES_DIR, fig_name))
+    # Save concise final summary report to outputs/logs/phase3_final_10seed.log
+    lines = [
+        f"Phase 3 10-Seed Sweep Completed in {elapsed:.1f}s (git {meta['git_commit']})",
+        f"Seeds: {SEEDS} | Episodes: {NUM_EPISODES} | LRs: {MODEL_LRS} | NI margin: {PRE_SPECIFIED_NI_MARGIN_QOE}",
+        "",
+        "=== NET QoE SUMMARY (mean +/- sample SD) ===",
+    ]
+    header = f"{'N':>3s} | " + " | ".join(f"{m[:9]:>13s}" for m in ALL_METHODS)
+    lines.append(header)
+    lines.append("-" * len(header))
+    for n in USER_COUNTS_TO_TEST:
+        cells = [f"{summary_json[str(n)][m]['net_qoe']['mean']:+.3f}±{summary_json[str(n)][m]['net_qoe']['std']:.3f}" for m in ALL_METHODS]
+        lines.append(f"{n:3d} | " + " | ".join(f"{c:>13s}" for c in cells))
 
-    # 6. Save summary JSON (and seed metadata)
-    summary_path = os.path.join(RESULTS_DIR, 'experiment_summary.json')
-    with open(summary_path, 'w') as f:
-        json.dump(aggregated_results, f, indent=2)
-    with open(os.path.join(RESULTS_DIR, 'experiment_meta.json'), 'w') as f:
-        json.dump({'seeds': SEEDS, 'num_seeds': len(SEEDS), 'user_counts': USER_COUNTS_TO_TEST}, f, indent=2)
+    lines.append("")
+    lines.append("=== PAIRED STATS AT N=50 (Net QoE, df=9, NI margin=0.25) ===")
+    for pair_key, metrics in paired_all_n[str(FOCAL_USERS)].items():
+        nq = metrics["net_qoe"]
+        ni_str = f"NI_p={nq['ni_p_value']:.4f} pass95={nq['ni_passed_95ci']}" if "ni_p_value" in nq else ""
+        lines.append(
+            f"  {pair_key:38s}: diff={nq['mean_diff']:+.3f} "
+            f"95%CI=[{nq['ci95_low']:+.3f}, {nq['ci95_high']:+.3f}] "
+            f"t={nq['paired_t']:+.2f} p={nq['p_value']:.4g} wins={nq['wins_a_beats_b']}/{len(SEEDS)} {ni_str}"
+        )
 
-    logger.info("=" * 60)
-    logger.info("5-SEED EXPERIMENT COMPLETE! Summary saved to " + summary_path)
-    logger.info("=" * 60)
+    report_text = "\n".join(lines)
+    run_log_path.write_text(report_text + "\n")
+    print("\n" + report_text)
+    logger.info(f"Saved summary report to {run_log_path}")
+
 
 if __name__ == "__main__":
     run_full_experiment()

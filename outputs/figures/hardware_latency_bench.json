@@ -1,0 +1,43 @@
+{
+  "sink": 47103600,
+  "num_users": 50,
+  "trials": 5,
+  "models": {
+    "Centralized FP32": {
+      "bytes": 3404000,
+      "kb": 3324.219,
+      "latency_us_mean": 303.0159,
+      "latency_us_std": 10.4404
+    },
+    "FP32-Matched": {
+      "bytes": 45400,
+      "kb": 44.336,
+      "latency_us_mean": 113.5087,
+      "latency_us_std": 1.7199
+    },
+    "INT8-Matched": {
+      "bytes": 15448,
+      "kb": 15.086,
+      "latency_us_mean": 44.8082,
+      "latency_us_std": 3.1474
+    },
+    "Proposed BNN": {
+      "bytes": 5720,
+      "kb": 5.586,
+      "latency_us_mean": 19.2189,
+      "latency_us_std": 0.4053
+    }
+  },
+  "cpu_model": "Intel(R) Core(TM) i9-14900HX",
+  "arch": "x86_64",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "cflags": "-O3 -march=native -std=c99 -Wall -Wextra",
+  "pytorch_vs_c_max_abs_diff": 3.725290298461914e-09,
+  "speedups": {
+    "bnn_vs_centralized_fp32": 15.766557919547942,
+    "bnn_vs_fp32_matched": 5.9060976434655466,
+    "bnn_vs_int8_matched": 2.3314653804328027,
+    "int8_vs_fp32_matched": 2.5332126708950593,
+    "fp32_matched_vs_centralized": 2.6695389868794197
+  }
+}

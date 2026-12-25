@@ -1,138 +1,106 @@
-# Robust and Lightweight Edge-DASH: A Hybrid Binarized Neural Network Approach
+# Robust and Lightweight Edge-DASH (RL-Edge-DASH)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0%2B-red.svg)](https://pytorch.org/)
 
-This repository contains the official implementation of the research paper:  
-**"Robust and Lightweight Edge-DASH: A Hybrid Binarized Neural Network Approach for Adaptive Video Streaming"**.
+Official implementation and reproducibility suite for the paper:  
+**"Robust and Lightweight Edge-DASH: A Hybrid Binarized Neural Network PPO Approach for Adaptive Video Streaming"**.
 
-This project introduces an edge intelligence framework for Multi-access Edge Computing (MEC) that replaces heavy, power-consuming full-precision Deep Neural Networks (DNNs) with highly efficient **Hybrid Binarized Neural Networks (BNNs)**. By constraining hidden weights and activations to 1-bit precision ($\{-1, +1\}$), floating-point matrix multiplications are replaced with hardware-efficient bitwise XNOR and Popcount primitives. Under severe network congestion ($N = 50$ users), the BNN acts as a physical regularizer against bandwidth overestimation, drastically reducing rebuffering stalls and achieving the highest overall Net Quality of Experience (QoE).
+This repository implements a physically grounded 4-tier Heterogeneous Network (HetNet) Edge-DASH simulator and a **4-way iso-architecture precision ablation** comparing:
+1. **Centralized FP32** (`400 × 300` hidden widths from Naseh *et al.*, WCNC 2025)
+2. **FP32-Matched** (shared per-user `32 → 16 → 128 → 64 → 6`, full FP32)
+3. **INT8-Matched** (shared per-user, symmetric 8-bit QAT hidden core)
+4. **Proposed Hybrid BNN** (shared per-user, FP32 I/O + 1-bit `{-1, +1}` hidden core via XNOR-Popcount)
 
----
-
-## 📌 Key Features & Contributions
-
-* **Hybrid Precision BNN-A2C Architecture:** Pairs full-precision (FP32) continuous input/output interfaces with a 1-bit binarized hidden processing core, maintaining sensitivity to network telemetry while maximizing arithmetic efficiency.
-* **Rigorous 3-Way Iso-Architecture Ablation:** Evaluates the **Baseline DNN** ($400 \times 300$), an **FP32-Matched Baseline** ($256 \times 256$), and the **Proposed Hybrid BNN** ($256 \times 256$) to isolate architectural downsizing from 1-bit binarization gains.
-* **$98.6\%$ Deployable Memory Reduction:** Compresses edge actor model size from $1,067.0$\,KB down to **$15.3$\,KB** ($69.7\times$ total compression; $21\times$ from binarization alone).
-* **$32.2\times$ Hardware Energy Efficiency:** Reduces estimated inference energy from $2.45\,\mu$J to **$0.076\,\mu$J** per inference (based on the standard Horowitz 45nm CMOS energy benchmark).
-* **$26.1\%$ Less Playback Freezes under Peak Congestion ($N=50$):** Cuts total rebuffering stalls from $30,417$\,s down to **$22,484$\,s** ($7,933$ seconds of stalls eliminated).
-* **Highest Overall Net QoE:** Achieves a Net QoE score of **$-19.08$** at 50 users (outperforming Baseline DNN's **$-25.93$** and FP32-Matched's **$-21.37$**).
-* **Elimination of Capacity Overestimation:** Prevents aggressive bandwidth overshoot ($1,280.5$\,kbps vs. $1,732.2$\,kbps), avoiding packet queue buildup and buffer collapse.
-* **Algorithmic Stability:** Implements multi-user **Shannon Entropy Regularization** ($\lambda = 0.01$), per-user advantage normalization, and the **Straight-Through Estimator (STE)**.
+All four architectures are trained with unified **on-policy PPO + GAE** (`600` episodes, `4,800` gradient updates), **equally tuned learning rates**, **10 independent seeds** (`1..10`) across **completely separate unseen test topologies**, and evaluated alongside classical/reference baselines (**Always-240p**, **BBA**, **FESTIVE**, and a 1-step **Myopic Oracle**).
 
 ---
 
-## 🏗 System Architecture
+## Key Results ($N = 50$ Concurrent Users)
 
-The simulation environment models a 4-Tier Heterogeneous Network (HetNet) for video delivery:
+### 1. Deployable Actor Efficiency & Measured Native C Latency
+*(Horowitz 45 nm CMOS compute-only arithmetic energy; single-threaded C99 `gcc -O3 -march=native` on Intel Core i9-14900HX, bit-exact against PyTorch to `max_abs_diff = 3.73e-9`.)*
 
-1. **Tier 1 (User Equipment / DASH Clients):** Active Mobile Users (MUs) with buffer-based client state tracking.
-2. **Tier 2 (Radio Access Network / Small Cells):** Small Base Stations (SBS) providing localized coverage and caching baseline representations ($\le 750$\,kbps).
-3. **Tier 3 (Macro Base Station / MEC Server):** Hosts the centralized **BNN-A2C Agent**, Zipf popularity caching, and transcoding engine.
-4. **Tier 4 (Cloud Origin & Backhaul):** Origin repository storing full resolution profiles (including 1080p and 1440p).
+| Model | Actor Params | Size (KB) | Energy / Step ($\mu$J) | C Latency ($\mu$s/step) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Centralized FP32** | `851,000` | `3,324.2` (`1.0×`) | `3.910` (`1.0×`) | `303.0 ± 10.4` (`1.0×`) |
+| **FP32-Matched** | `11,350` | `44.3` (`75.0×`) | `2.561` (`1.5×`) | `113.5 ± 1.7` (`2.7×`) |
+| **INT8-Matched** | `11,350` (`10,240` 8-bit) | `14.3` (`15.1` C struct) | `0.360` (`10.9×`) | `44.8 ± 3.1` (`6.8×`) |
+| **Proposed BNN** | `11,350` (`10,240` 1-bit) | **`5.6`** (**`595.1×`**, `7.9×` vs. FP32-M) | **`0.257`** (**`15.2×`**, `10.0×` vs. FP32-M) | **`19.2 ± 0.4`** (**`15.8×`**, `5.9×` vs. FP32-M, `2.3×` vs. INT8) |
+
+### 2. Unseen-Topology Net QoE (10 Seeds, Mean ± Sample SD `ddof=1`)
+
+| $N$ | Cent. FP32 | FP32-Matched | INT8-Matched | **Proposed BNN** | Always-240p | BBA | FESTIVE | Oracle |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **5** | `+2.14 ± 0.93` | `+2.44 ± 0.38` | `+2.46 ± 0.64` | `+2.36 ± 0.36` | `+0.30 ± 0.00` | `+2.58 ± 0.26` | `+2.39 ± 0.24` | `+2.93 ± 0.36` |
+| **10** | `+1.35 ± 0.59` | `+2.23 ± 0.18` | `+2.24 ± 0.15` | **`+2.21 ± 0.16`** | `+0.29 ± 0.01` | `+1.92 ± 0.08` | `+1.99 ± 0.10` | `+2.50 ± 0.08` |
+| **15** | `+1.22 ± 0.82` | `+2.21 ± 0.29` | `+2.22 ± 0.25` | **`+2.15 ± 0.32`** | `+0.30 ± 0.00` | `+1.81 ± 0.13` | `+1.91 ± 0.21` | `+2.33 ± 0.15` |
+| **25** | `+0.99 ± 0.75` | `+2.05 ± 0.37` | `+2.14 ± 0.32` | **`+1.97 ± 0.34`** | `+0.30 ± 0.00` | `+1.72 ± 0.13` | `+1.77 ± 0.28` | `+2.24 ± 0.14` |
+| **50** | `+0.48 ± 0.53` | `+1.43 ± 0.33` | **`+1.79 ± 0.24`** | **`+1.54 ± 0.09`** | `+0.30 ± 0.00` | `+1.52 ± 0.13` | `+1.23 ± 0.25` | `+1.83 ± 0.10` |
+
+### 3. Pre-Specified Paired Tests at $N = 50$ (`df=9`, $\Delta_{\mathrm{NI}} = 0.25$)
+* **BNN vs. FP32-Matched:** `+0.108`, 95% CI `[-0.093, +0.310]`, $p = 0.255$, **`p_NI = 0.0015` (PASS)**, `3.8×` tighter cross-seed SD.
+* **BNN vs. Centralized FP32:** `+1.057`, 95% CI `[+0.714, +1.400]`, **$p = 6.5 \times 10^{-5}$** (`10/10` wins).
+* **BNN vs. FESTIVE:** `+0.305`, 95% CI `[+0.086, +0.524]`, **$p = 0.0118$** (`8/10` wins).
+* **BNN vs. BBA:** `+0.013`, 95% CI `[-0.105, +0.132]`, $p = 0.802$, **`p_NI = 0.0004` (PASS)**; cuts Cloud offloading by **37.8%** (`10.2%` vs. `16.4%`, $p=1.9\times10^{-8}$) and switch rate by **8.0×** (`0.040` vs. `0.318`).
+* **BNN vs. INT8-Matched:** `−0.248`, 95% CI `[-0.390, -0.107]`, **$p = 0.0032$** (`0/10` wins; `p_NI = 0.490`, **FAIL**), exposing a clear **INT8 vs. 1-bit Pareto frontier**.
 
 ---
 
-## 📊 Performance Highlights ($N = 50$ Concurrent Users)
-
-The table below presents the 3-way ablation benchmark under peak network congestion ($N = 50$ users):
-
-| Category | Metric | Baseline DNN \cite{1} (FP32) | FP32-Matched (FP32) | **Proposed Hybrid BNN (1-bit)** | **Net Improvement** |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Edge Efficiency** | **Deployable Model Size** | $1,067.0$\,KB | $320.9$\,KB | **$15.3$\,KB** | **$98.6\%$ Smaller** ($69.7\times$ total compression) |
-| | **Est. Energy / Inf (45nm)** | $2.45\,\mu$J | $0.74\,\mu$J | **$0.076\,\mu$J** | **$32.2\times$ More Energy Efficient** |
-| **QoE Satisfaction** | **Overall Net QoE Score** | $-25.93$ | $-21.37$ | **$-19.08$** | **Highest Net Satisfaction (+6.85 QoE units)** |
-| | **Total Rebuffering Stalls** | $30,417.4$\,s | $25,156.7$\,s | **$22,484.3$\,s** | **$26.1\%$ Less Freezing (7,933s saved)** |
-| | **Visual Switching Rate** | $0.0581$\,sw/step | $0.0060$\,sw/step | **$0.0226$\,sw/step** | **$61\%$ Smoother than Baseline DNN** |
-| **Bandwidth Bias** | **Capacity Overestimation** | $1,732.2$\,kbps | $1,432.6$\,kbps | **$1,280.5$\,kbps** | **Safest Adaptation (Avoids queue overflow)** |
-
----
-
-## 📂 Project Structure
+## Reproducing Everything
 
 ```bash
-.
-├── config/                  # Configuration files
-│   └── default_params.yaml  # Simulation hyperparameters, paths, and training steps
-├── data/                    # Traces and generated synthetic datasets
-│   ├── dataset/             # Network topology & video bitrate ladder
-│   └── traces/              # Dynamic fading channel throughput traces
-├── src/                     # Core system modules
-│   ├── agents.py            # BaseActorCriticAgent, DNNAgent, FP32MatchedAgent, BNNAgent
-│   ├── models.py            # DNNActorCritic, FP32MatchedActorCritic, BNNActorCritic, profiling
-│   ├── simulation_env.py    # HetNet multi-user environment, QoE decomposition, cache tiers
-│   └── utils.py             # Straight-Through Estimator (STE) and BinarizedLinear layer
-├── scripts/                 # Utility scripts
-│   └── generate_dataset.py  # Generates synthetic topology and video dataset
-├── visualization/           # Scientific plotting modules
-│   ├── plot_model_efficiency.py      # Memory and 45nm energy ablation figures
-│   ├── plot_rms_error.py             # Overestimation vs Underestimation analysis
-│   ├── plot_scalability_analysis.py  # Rebuffering, stability, and QoE decomposition
-│   ├── plot_scenario_results.py      # Bitrate resolution distribution plots
-│   ├── plot_streaming_source.py      # Edge/MEC/Cloud hierarchy retrieval breakdown
-│   └── plot_training_convergence.py  # Episodic reward training convergence
-├── outputs/                 # Experimental outputs
-│   └── figures/             # High-resolution generated figures and experiment_summary.json
-├── docs/                    # Research paper source files
-│   ├── figures/             # 300 DPI publication figures
-│   ├── references.bib       # Complete BibTeX bibliography
-│   └── main.tex             # IEEEtran paper manuscript (with revision tracking)
-└── main.py                  # Full experiment runner and ablation sweep
-```
-
----
-
-## 🚀 Getting Started
-
-### 1. Installation
-
-Clone the repository and set up a virtual environment:
-
-```bash
-git clone https://github.com/AhmadAbukhuit/Deep-Reinforcment-Learning-For-Edge-DASH-Based-Video-Streaming.git
-cd Deep-Reinforcment-Learning-For-Edge-DASH-Based-Video-Streaming
-
-python3 -m venv .venv
-source .venv/bin/activate
+# 1. Install dependencies
 pip install -r requirements.txt
-```
 
-### 2. Generate Dataset
-
-Generate the HetNet topology, video representations, and user distribution:
-
-```bash
+# 2. (Optional) Regenerate aligned synthetic dataset
 python scripts/generate_dataset.py
-```
 
-### 3. Run the Full Experimental Sweep
+# 3. Phase 1 Gate 1 sanity check (verifies Oracle > BBA/FESTIVE > Always-240p > Random)
+python scripts/sanity_check_phase1.py
 
-Execute the complete multi-user ablation study ($N \in \{5, 10, 15, 25, 50\}$ users across all three models):
+# 4. Phase 2 equal LR tuning & Gate 2 verification
+python scripts/tune_and_verify_phase2.py
 
-```bash
+# 5. Phase 3 full 10-seed unseen-map sweep + paired stats + publication figures
 python main.py
+
+# 6. Phase 4 native C99 bit-packed latency microbenchmark (x86-64 or ARM/Raspberry Pi)
+python benchmarks/run_benchmark.py
+
+# 7. Compile paper PDF
+cd docs && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```
 
-This will automatically:
-
-1. Benchmark model memory and 45nm CMOS energy efficiency.
-2. Train the Baseline DNN, FP32-Matched, and Proposed Hybrid BNN agents.
-3. Evaluate models on unseen fading test traces.
-4. Export publication-quality figures to both `outputs/figures/` and `docs/figures/`.
-5. Save aggregated quantitative metrics to `outputs/figures/experiment_summary.json`.
-
 ---
 
-## 👥 Authors
+## Repository Structure
 
-* **Eng. Ahmad Abukhuit** - *Department of Network Engineering and Security, Jordan University of Science and Technology* - [azabukhuit24@cit.just.edu.jo](mailto:azabukhuit24@cit.just.edu.jo)
-* **Dr. Moad Mowafi** - *Department of Network Engineering and Security, Jordan University of Science and Technology* - [mowafi@just.edu.jo](mailto:mowafi@just.edu.jo)
-* **Dr. Omar Al Jarrah** - *Department of Network Engineering and Security, Jordan University of Science and Technology* - [oyaljarrah1@just.edu.jo](mailto:oyaljarrah1@just.edu.jo)
-
----
-
-## 📜 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+```text
+├── benchmarks/
+│   ├── bench_edge_latency.c   # Portable C99 FP32 / INT8 / bit-packed 1-bit BNN kernels
+│   └── run_benchmark.py       # Compiles, verifies PyTorch equivalence, records latency JSON
+├── config/
+│   └── default_params.yaml    # Physical HetNet, OFDMA, caching, transcoding & PPO params
+├── docs/
+│   ├── main.tex / main.pdf    # 6-page IEEE conference manuscript
+│   ├── references.bib         # Verified BibTeX bibliography (incl. ISO/IEC 23009-1:2026)
+│   └── figures/               # Publication-ready figures synced from outputs/figures/
+├── outputs/
+│   ├── figures/               # JSON summaries, paired stats, metadata, and generated PNGs
+│   └── logs/                  # Run logs including phase3_final_10seed.log
+├── scripts/
+│   ├── generate_dataset.py    # Fixed dataset generator aligned with simulator
+│   ├── sanity_check_phase1.py # Gate 1 simulator sanity check
+│   └── tune_and_verify_phase2.py # Equal LR grid search & Gate 2 validation
+├── src/
+│   ├── agents.py              # Unified on-policy PPO + GAE trainer
+│   ├── classical_baselines.py # Always-240p, Random, BBA, FESTIVE, Myopic Oracle
+│   ├── models.py              # 4-way iso-architecture models + efficiency calculator
+│   ├── simulation_env.py      # Per-user OFDMA Shannon, Zipf cache, transcode, Cloud BH
+│   ├── stats_utils.py         # Exact Student-t paired tests, 95% CI, non-inferiority
+│   └── utils.py               # BinarizedLinear (1-bit STE) & QuantizedLinearINT8 (8-bit STE)
+├── visualization/             # Architecture diagram and matplotlib plotters
+└── main.py                    # End-to-end 10-seed unseen-map sweep
+```

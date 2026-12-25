@@ -1,7 +1,8 @@
 {
-  "DNN": {
+  "Centralized FP32": {
     "params": 851000,
     "fp32_params": 851000,
+    "quant_params": 0,
     "bin_params": 0,
     "memory_kb": 3324.21875,
     "energy_uj": 3.91,
@@ -12,6 +13,7 @@
   "FP32-Matched": {
     "params": 11350,
     "fp32_params": 11350,
+    "quant_params": 0,
     "bin_params": 0,
     "memory_kb": 44.3359375,
     "energy_uj": 2.56128,
@@ -19,9 +21,21 @@
     "num_users": 50,
     "precision": "FP32 (16->128->64, Shared)"
   },
+  "INT8-Matched": {
+    "params": 11350,
+    "fp32_params": 1110,
+    "quant_params": 10240,
+    "bin_params": 0,
+    "memory_kb": 14.3359375,
+    "energy_uj": 0.35968,
+    "energy_per_user_uj": 0.0071936,
+    "num_users": 50,
+    "precision": "Hybrid INT8 (16->128->64, Shared)"
+  },
   "Proposed BNN": {
     "params": 11350,
     "fp32_params": 1110,
+    "quant_params": 10240,
     "bin_params": 10240,
     "memory_kb": 5.5859375,
     "energy_uj": 0.25727999999999995,
